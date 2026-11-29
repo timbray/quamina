@@ -240,7 +240,8 @@ func (q *Quamina) AddPattern(x X, patternJSON string) error
 ```
 The first argument identifies the Pattern and will be
 returned by Quamina when asked to match against Events.
-X is defined as `any`.
+X is defined as `any`. However, the type of the X value
+must support the `==` and `!=` operations.
 
 The Pattern is provided in the second argument string which
 must be a JSON object as exemplified above in this document.
