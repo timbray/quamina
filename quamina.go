@@ -3,6 +3,7 @@ package quamina
 import (
 	"errors"
 	"fmt"
+	"reflect"
 )
 
 // Quamina instances provide the public APIs of this pattern-matching library.  A single Quamina instance is
@@ -130,6 +131,9 @@ type X any
 // from multiple goroutines (in instances created using the Copy method) calls will block until any other
 // AddPattern call in progress succeeds.
 func (q *Quamina) AddPattern(x X, patternJSON string) error {
+	if !reflect.TypeOf(x).Comparable() {
+		return errors.New("the type of the 'x' argument must support '=='")
+	}
 	return q.matcher.addPattern(x, patternJSON, q.buildMode)
 }
 

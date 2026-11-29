@@ -6,6 +6,18 @@ import (
 	"time"
 )
 
+func TestFunkyX(t *testing.T) {
+	q, err := New()
+	if err != nil {
+		t.Error(err)
+	}
+	fx := func(x int) int { return x + 1 }
+	err = q.AddPattern(fx, `{"a": [1]}`)
+	if err == nil {
+		t.Error("accepted non-comparable 'x' argument")
+	}
+}
+
 func TestCopy(t *testing.T) {
 	q, err := New()
 	if err != nil {
