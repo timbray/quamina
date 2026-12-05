@@ -1,12 +1,26 @@
 //go:build go1.24
 
-package csv_test
+package csv
 
 import (
 	"testing"
-
-	"quamina.net/go/quamina/v2/csv"
 )
+
+func BenchmarkSplitHeader(b *testing.B) {
+	headers := [][]byte{
+		[]byte("a,b,c"),
+		[]byte(`"a","b","c"`),
+		[]byte(`"a""""aa",b,c`),
+	}
+	for _, header := range headers {
+		b.Run(string(header), func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				splitHeader(',', header)
+			}
+		})
+	}
+}
 
 func BenchmarkFlatten(b *testing.B) {
 	tests := []struct {
@@ -25,7 +39,10 @@ func BenchmarkFlatten(b *testing.B) {
 		b.Run(tt.Name, func(b *testing.B) {
 			b.ReportAllocs()
 			record := []byte(tt.Data)
-			fc := csv.NewFlattenRecord(',', []byte("A,B,C"))
+			fc, err := NewFlattenRecord(',', []byte("A,B,C"))
+			if err != nil {
+				b.Fatal(err)
+			}
 			for b.Loop() {
 				fc.Flatten(record, nil)
 			}

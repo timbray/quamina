@@ -1,4 +1,4 @@
-package csv_test
+package csv
 
 import (
 	"bytes"
@@ -7,12 +7,70 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"quamina.net/go/quamina/v2"
-	"quamina.net/go/quamina/v2/csv"
 )
+
+func TestNewFlattenRecord(t *testing.T) {
+	tests := []struct {
+		Header  string
+		WantErr bool
+	}{
+		{"a,b,c", false},
+		{"aa,bb,cc", false},
+		{`"a",b,c`, false},
+		{`"a",b,"c"`, false},
+		{`"a""aa",b,c`, false},
+		{`"a""""aa",b,c`, false},
+		{`"""aaa",b,c`, false},
+		{`"aaa""",b,c`, false},
+		{`aaa,b,"c""cc"`, false},
+		{`aaa,b,"""ccc"`, false},
+		{`aaa,b,"ccc"""`, false},
+		{`"\na\n",b,"c"`, false},
+		{`a,b,"\nc\n"`, false},
+		{`" ",b,c`, false},
+
+		{`a",b,c`, true},
+		{`a,b,c"`, true},
+		{`""a",b,c`, true},
+		{`"a"",b,c`, true},
+		{`a,b,""c"`, true},
+		{`a,b,"c""`, true},
+		{`"a"a"a",b,c`, true},
+		{`"a"""a",b,c`, true},
+		{`a,"b,c`, true},
+		{`a,b",c`, true},
+		{`a,b,"c`, true},
+		{`a,,b,c`, true},
+		{`a,b,c,`, true},
+		{"\na,b,c", true},
+		{"a\na,b,c", true},
+		{"aa\n,b,c", true},
+		{"a,b,\nc", true},
+		{"a,b,c\nc", true},
+		{"a,b,cc\n", true},
+		{"a,b,c,\n", true},
+		{`"",b,c`, true},
+		{`a,b,""`, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.Header, func(t *testing.T) {
+			_, err := NewFlattenRecord(',', []byte(tt.Header))
+			gotErr := false
+			if err != nil {
+				gotErr = true
+			}
+			if gotErr != tt.WantErr {
+				t.Fatalf("gotErr: %v WantErr: %v", err, tt.WantErr)
+			}
+		})
+	}
+}
 
 func TestFlattenRecordShouldFail(t *testing.T) {
 	tests := []struct {
@@ -39,7 +97,10 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 
 	for _, tt := range tests {
 		header := []byte("A,B,C")
-		fc := csv.NewFlattenRecord(',', header)
+		fc, err := NewFlattenRecord(',', header)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		t.Run(tt.Name, func(t *testing.T) {
 			record := []byte(tt.Data)
@@ -54,7 +115,10 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 
 func TestFlattenRecordCopy(t *testing.T) {
 	header := []byte("A,B,C")
-	fc := csv.NewFlattenRecord(',', header)
+	fc, err := NewFlattenRecord(',', header)
+	if err != nil {
+		t.Fatal(err)
+	}
 	flattener := fc.Copy()
 	fields, err := flattener.Flatten([]byte("a,b,c"), nil)
 	if err != nil {
@@ -72,7 +136,10 @@ func TestFlattenRecordCopy(t *testing.T) {
 
 func TestFlattenRecordComma(t *testing.T) {
 	header := []byte("A👀B👀C")
-	fc := csv.NewFlattenRecord('👀', header)
+	fc, err := NewFlattenRecord('👀', header)
+	if err != nil {
+		t.Fatal(err)
+	}
 	fields, err := fc.Flatten([]byte("a👀b👀c"), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -188,7 +255,10 @@ func TestFlattenRecord(t *testing.T) {
 
 	for _, tt := range tests {
 		header := []byte("A,B,C")
-		fc := csv.NewFlattenRecord(',', header)
+		fc, err := NewFlattenRecord(',', header)
+		if err != nil {
+			t.Fatal(err)
+		}
 
 		t.Run(tt.Name, func(t *testing.T) {
 			record := []byte(tt.Data)
@@ -213,7 +283,10 @@ func FuzzFlatten(f *testing.F) {
 		f.Add(tc[0], tc[1], tc[2])
 	}
 
-	fc := csv.NewFlattenRecord(',', []byte("A,B,C"))
+	fc, err := NewFlattenRecord(',', []byte("A,B,C"))
+	if err != nil {
+		f.Fatal(err)
+	}
 	fcSlow := NewFlattenSlowCSVRecord(',', "A,B,C")
 	f.Fuzz(func(t *testing.T, s0 string, s1 string, s2 string) {
 		s := strings.Join([]string{s0, s1, s2}, ",")
@@ -271,6 +344,11 @@ func (fc *FlattenSlowCSVRecord) Copy() quamina.Flattener {
 	}
 }
 
+func isNumberSlow(b []byte) bool {
+	_, err := strconv.ParseFloat(string(b), 64)
+	return err == nil
+}
+
 func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
 	r := gocsv.NewReader(bytes.NewReader(event))
 	r.Comma = fc.Comma
@@ -288,8 +366,8 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 		fields[i] = quamina.Field{
 			Path:       []byte(fc.paths[i]),
 			Val:        []byte(record[i]),
-			ArrayTrail: nil,   // TODO: Is this right?
-			IsNumber:   false, // TODO: Should parse numbers?
+			ArrayTrail: nil,
+			IsNumber:   isNumberSlow([]byte(record[i])),
 		}
 	}
 

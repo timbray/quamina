@@ -9,8 +9,7 @@ import (
 	"quamina.net/go/quamina/v2"
 )
 
-// FlattenRecord is used to flatten CSV records, it's inteded to be used
-// with the [AllRecords] iterator.
+// FlattenRecord is used to flatten CSV records.
 type FlattenRecord struct {
 	// comma is the field delimiter.
 	// Comma must be a valid rune and must not be \r, \n,
@@ -33,20 +32,106 @@ type FlattenRecord struct {
 // not flatten a CSV file it only flatten a record (line).
 // The comma is the separator used in the CSV record and the header is used
 // to know how many fields expect and to match against them.
-//
-// The FlattenRecord is intended to be used with the [AllRecords] iterator.
-func NewFlattenRecord(comma rune, header []byte) *FlattenRecord {
-	// TODO: two fields with the same name?
-	// TODO: Should we use a smarter split that can check for '"' and
-	// other tricks?
-	// TODO: validate comma here and return type, err ?
-	paths := bytes.Split(header, []byte(string(comma)))
+func NewFlattenRecord(comma rune, header []byte) (*FlattenRecord, error) {
+	if !validComma(comma) {
+		return nil, errors.New("invalid comma")
+	}
+	paths, err := splitHeader(comma, header)
+	if err != nil {
+		return nil, err
+	}
+	if err := validatePaths(paths); err != nil {
+		return nil, err
+	}
 	return &FlattenRecord{
 		comma:    comma,
 		commaLen: utf8.RuneLen(comma),
 		paths:    paths,
 		fields:   make([]quamina.Field, len(paths)),
+	}, nil
+}
+
+func splitHeader(comma rune, event []byte) ([][]byte, error) {
+	paths := make([][]byte, 0, 8)
+	commaLen := utf8.RuneLen(comma)
+
+parseField:
+	for {
+		if len(event) == 0 || event[0] != '"' { // Non-quoted field.
+			end := bytes.IndexRune(event, comma)
+			if end < 0 { // Last field.
+				end = len(event)
+			}
+			val := event[:end]
+			if err := validateNonQuotedField(val); err != nil {
+				return nil, err
+			}
+			paths = append(paths, val)
+			event = event[end:]
+
+			if len(event) == 0 {
+				return paths, nil
+			}
+			event = event[commaLen:]
+		} else { // Quoted field.
+			event = event[1:] // Skip '"'.
+			var fieldBuffer []byte
+			for {
+				i := bytes.IndexByte(event, '"')
+				if i < 0 {
+					return nil, errors.New("header: invalid record")
+				}
+				switch r, size := utf8.DecodeRune(event[i+1:]); {
+				case r == '"':
+					// "" sequence (escape quote).
+					// Append the text + one '"'.
+					fieldBuffer = append(fieldBuffer, event[:i+1]...)
+					// skip text""
+					event = event[i+2:]
+				case r == comma || size == 0:
+					// `",` sequence (end of field).
+					// end of sequence (end of last field).
+					val := event[:i]
+					if len(fieldBuffer) != 0 {
+						fieldBuffer = append(fieldBuffer, event[:i]...)
+						val = fieldBuffer
+					}
+					paths = append(paths, val)
+					if size == 0 {
+						return paths, nil
+					} else {
+						event = event[i+1+commaLen:]
+					}
+
+					continue parseField
+
+				default:
+					// `"*` sequence.
+					return nil, errors.New("header: invalid non-escaped quote")
+				}
+			}
+		}
 	}
+}
+
+func validComma(r rune) bool {
+	return r != 0 && r != '"' && r != '\r' && r != '\n' &&
+		utf8.ValidRune(r) && r != utf8.RuneError
+}
+
+func validatePaths(paths [][]byte) error {
+	m := make(map[string]struct{}, len(paths))
+	for i, path := range paths {
+		s := string(path)
+		if len(s) == 0 {
+			return fmt.Errorf("header: field %d cannot have 0 length", i)
+		}
+		if _, exist := m[s]; exist {
+			return errors.New("invalid header: contains two fields with the same name")
+		}
+		m[s] = struct{}{}
+	}
+	return nil
 }
 
 // Copy implements the [quamina.Flattener] interface.
@@ -64,10 +149,20 @@ func (fc *FlattenRecord) reset() {
 }
 
 func validateNonQuotedField(f []byte) error {
+	if bytes.ContainsRune(f, '\n') {
+		return errors.New("contains \n in non-quoted field")
+	}
 	if bytes.ContainsRune(f, '"') {
-		return errors.New(`bare " in non-quoted-field`)
+		return errors.New(`bare " in non-quoted field`)
 	}
 	return nil
+}
+
+// TODO: Benchmark and see if it's fast enough.
+func isNumber(b []byte) bool {
+	return false
+	//_, err := strconv.ParseFloat(string(b), 64)
+	//return err == nil
 }
 
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event
@@ -99,7 +194,7 @@ parseField:
 				Path:       fc.paths[fc.field],
 				Val:        val,
 				ArrayTrail: nil,
-				IsNumber:   false, // TODO: parse number?
+				IsNumber:   isNumber(val),
 			}
 			event = event[end:]
 			fc.field++
@@ -137,8 +232,10 @@ parseField:
 						val = fieldBuffer
 					}
 					fc.fields[fc.field] = quamina.Field{
-						Path: fc.paths[fc.field],
-						Val:  val,
+						Path:       fc.paths[fc.field],
+						Val:        val,
+						ArrayTrail: nil,
+						IsNumber:   isNumber(val),
 					}
 					fc.field++
 
