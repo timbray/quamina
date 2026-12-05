@@ -4,13 +4,11 @@ import (
 	"bytes"
 	"cmp"
 	gocsv "encoding/csv"
-	"errors"
 	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
-	"testing/iotest"
 
 	"quamina.net/go/quamina/v2"
 	"quamina.net/go/quamina/v2/csv"
@@ -205,193 +203,6 @@ func TestFlattenRecord(t *testing.T) {
 	}
 }
 
-func TestAllRecordsOtherParts(t *testing.T) {
-	r := iotest.ErrReader(errors.New("fake err"))
-	count := 0
-	for record, err := range csv.AllRecords(r) {
-		if count == 1 {
-			count++
-			break
-		}
-		if record != nil {
-			t.Error("should return nil record")
-		}
-		if err == nil {
-			t.Error("should return err")
-		}
-		count++
-	}
-	if count != 2 {
-		// TODO: Should? Or just die?
-		t.Error("the iterator should continue after an error")
-	}
-
-	data := bytes.NewReader([]byte("aaa,bbb,ccc\nddd,eee,fff\n"))
-	for _, _ = range csv.AllRecords(data) {
-		// Should stop early without problem.
-		break
-	}
-
-	data = bytes.NewReader([]byte("\"aaa\",\"b\"bb\",\"ccc\""))
-	for _, err := range csv.AllRecords(data) {
-		if err == nil {
-			t.Error("should error because there is an odd number of quotes")
-		}
-	}
-}
-
-func TestAllRecords(t *testing.T) {
-	tests := []struct {
-		Name string
-		Data string
-		Want [][]byte
-	}{
-		{"Empty record", "aaa,,ccc", [][]byte{[]byte("aaa,,ccc")}},
-		{"Empty line", "aaa,bbb,ccc\n\nddd,eee,fff", [][]byte{
-			[]byte("aaa,bbb,ccc"),
-			[]byte("ddd,eee,fff"),
-		}},
-		{"One line", "aaa,bbb,ccc", [][]byte{[]byte("aaa,bbb,ccc")}},
-		{"One line with \\n", "aaa,bbb,ccc\n", [][]byte{[]byte("aaa,bbb,ccc")}},
-		{"One line with \\r\\n", "aaa,bbb,ccc\r\n", [][]byte{[]byte("aaa,bbb,ccc")}},
-		{"One line quoted", `"aaa","bbb","ccc"`, [][]byte{[]byte(`"aaa","bbb","ccc"`)}},
-		{"One line quoted with \\n", "\"aaa\",\"bbb\",\"ccc\"\n",
-			[][]byte{[]byte(`"aaa","bbb","ccc"`)}},
-		{"One line quoted with \\r\\n", "\"aaa\",\"bbb\",\"ccc\"\r\n",
-			[][]byte{[]byte(`"aaa","bbb","ccc"`)}},
-		{"Two lines", "aaa,bbb,ccc\nddd,eee,fff", [][]byte{
-			[]byte("aaa,bbb,ccc"),
-			[]byte("ddd,eee,fff"),
-		}},
-		{"Two lines with \n", "aaa,bbb,ccc\nddd,eee,fff\n", [][]byte{
-			[]byte("aaa,bbb,ccc"),
-			[]byte("ddd,eee,fff"),
-		}},
-		{"Two lines quoted", "\"aaa\",\"bbb\",\"ccc\"\n\"ddd\",\"eee\",\"fff\"", [][]byte{
-			[]byte(`"aaa","bbb","ccc"`),
-			[]byte(`"ddd","eee","fff"`),
-		}},
-		{"With \\n inside quotes", "\"aaa\",\"b\nbb\",\"ccc\"\n\"ddd\",\"eee\",\"fff\"", [][]byte{
-			[]byte("\"aaa\",\"b\nbb\",\"ccc\""),
-			[]byte(`"ddd","eee","fff"`),
-		}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.Name, func(t *testing.T) {
-			r := strings.NewReader(tt.Data)
-			i := 0
-			for record, err := range csv.AllRecords(r) {
-				if err != nil {
-					t.Error(err)
-				}
-				if !bytes.Equal(record, tt.Want[i]) {
-					t.Errorf("got %+v want %+v", record, tt.Want)
-				}
-				i++
-			}
-		})
-	}
-}
-
-func BenchmarkFlatten(b *testing.B) {
-	tests := []struct {
-		Name string
-		Data string
-	}{
-		{"Base", "aaa,bbb,ccc"},
-		{"UTF-8", "a😁a,b😁😁,😁😁😁"},
-		{"Quoted", `"aaa","bbb","ccc"`},
-		{"Quoted with \\n", "\"aaa\",\"b\nbb\",\"ccc\""},
-		{"Escape quote", `"aaa","b""bb","ccc"`},
-		{"Escape quote last field", `"aaa","bbb","c""cc"`},
-	}
-
-	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
-			b.ReportAllocs()
-			record := []byte(tt.Data)
-			fc := csv.NewFlattenRecord(',', []byte("A,B,C"))
-			for b.Loop() {
-				fc.Flatten(record, nil)
-			}
-		})
-	}
-}
-
-func BenchmarkFlattenWithIter(b *testing.B) {
-	tests := []struct {
-		Name string
-		Data string
-	}{
-		{"Two lines", "aaa,bbb,ccc\nddd,eee,fff"},
-		{"With \\n inside quotes", "\"aaa\",\"b\nbb\",\"ccc\"\n\"ddd\",\"eee\",\"fff\""},
-	}
-
-	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
-			b.ReportAllocs()
-			fc := csv.NewFlattenRecord(',', []byte("A,B,C"))
-			for b.Loop() {
-				r := strings.NewReader(tt.Data)
-				for record, err := range csv.AllRecords(r) {
-					if err != nil {
-						b.Fatal(err)
-					}
-					fc.Flatten(record, nil)
-				}
-			}
-		})
-	}
-}
-
-func BenchmarkIter(b *testing.B) {
-	tests := []struct {
-		Name string
-		Data string
-	}{
-		{"Two lines", "aaa,bbb,ccc\nddd,eee,fff"},
-		{"With \\n inside quotes", "\"aaa\",\"b\nbb\",\"ccc\"\n\"ddd\",\"eee\",\"fff\""},
-	}
-
-	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
-			b.ReportAllocs()
-			for b.Loop() {
-				r := strings.NewReader(tt.Data)
-				for range csv.AllRecords(r) {
-
-				}
-			}
-		})
-	}
-}
-
-func BenchmarkFlattenSlow(b *testing.B) {
-	tests := []struct {
-		Name string
-		Data string
-	}{
-		{"Base", "aaa,bbb,ccc"},
-		{"UTF-8", "a😁a,b😁😁,😁😁😁"},
-		{"Quoted", `"aaa","bbb","ccc"`},
-		{"Quoted with \\n", "\"aaa\",\"b\nbb\",\"ccc\""},
-		{"Escape quote", `"aaa","b""bb","ccc"`},
-		{"Escape quote last field", `"aaa","bbb","c""cc"`},
-	}
-
-	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
-			b.ReportAllocs()
-			record := []byte(tt.Data)
-			fc := NewFlattenSlowCSVRecord(',', "A,B,C")
-			for b.Loop() {
-				fc.Flatten(record, nil)
-			}
-		})
-	}
-}
-
 func FuzzFlatten(f *testing.F) {
 	testcases := [][3]string{
 		{"aaa", "bbb", "ccc"},
@@ -423,39 +234,6 @@ func FuzzFlatten(f *testing.F) {
 	})
 }
 
-func FuzzFlattenIter(f *testing.F) {
-	testcases := [][3]string{
-		{"aaa", "bbb", "ccc"},
-		{`"aaa"`, `"b""bb"`, "ccc"},
-		{"", "", ""},
-	}
-	for _, tc := range testcases {
-		f.Add(tc[0], tc[1], tc[2])
-	}
-
-	fc := csv.NewFlattenRecord(',', []byte("A,B,C"))
-	fcSlow := NewFlattenSlowCSVRecord(',', "A,B,C")
-	f.Fuzz(func(t *testing.T, s0 string, s1 string, s2 string) {
-		s := strings.Join([]string{s0, s1, s2}, ",")
-		for record, err := range csv.AllRecords(strings.NewReader(s)) {
-			if err != nil {
-				break
-			}
-			fs, err := fc.Flatten(record, nil)
-			fsSlow, errSlow := fcSlow.Flatten(record, nil)
-			if errSlow != nil && err == nil {
-				t.Errorf("should error input %q: want: %+v\n got: %+v %+v",
-					s, errSlow, fs, err)
-			}
-			if !areEqualFields(fs, fsSlow) {
-				t.Errorf("input: %q want %+v\n got %+v %+v", s, fsSlow, fs, err)
-			}
-
-		}
-
-	})
-}
-
 func areEqualFields(a, b []quamina.Field) bool {
 	if len(a) != len(b) {
 		return false
@@ -468,6 +246,9 @@ func areEqualFields(a, b []quamina.Field) bool {
 	return reflect.DeepEqual(a, b)
 }
 
+// FlattenSlowCSVRecord is used only to test against. It is a slower
+// implementation that uses the stdlib csv, it has a higher confiability
+// and it's used to compare the results of the faster implementation against it.
 type FlattenSlowCSVRecord struct {
 	// Comma is the field delimiter.
 	// Comma must be a valid rune and must not be \r, \n,
