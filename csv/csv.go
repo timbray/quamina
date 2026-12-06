@@ -29,9 +29,12 @@ type FlattenRecord struct {
 }
 
 // NewFlattenRecords returns a [quamina.Flattener] for CSV records, it does
-// not flatten a CSV file it only flatten a record (line).
+// not flatten a CSV file, it only flatten a record (line).
 // The comma is the separator used in the CSV record and the header is used
-// to know how many fields expect and to match against them.
+// to know how many fields ared expect and to match against them.
+//
+// The FlattenRecord expects that the records does not have the trailling '\n'
+// and to have no '\r'.
 func NewFlattenRecord(comma rune, header []byte) (*FlattenRecord, error) {
 	if !validComma(comma) {
 		return nil, errors.New("invalid comma")
@@ -119,15 +122,17 @@ func validComma(r rune) bool {
 		utf8.ValidRune(r) && r != utf8.RuneError
 }
 
+// validatePaths checks if the paths (header fields) are not empty
+// and that there is no repeated path.
 func validatePaths(paths [][]byte) error {
 	m := make(map[string]struct{}, len(paths))
-	for i, path := range paths {
+	for _, path := range paths {
 		s := string(path)
 		if len(s) == 0 {
-			return fmt.Errorf("header: field %d cannot have 0 length", i)
+			return errors.New("header: field cannot have 0 length")
 		}
 		if _, exist := m[s]; exist {
-			return errors.New("invalid header: contains two fields with the same name")
+			return errors.New("header: contains two fields with the same name")
 		}
 		m[s] = struct{}{}
 	}

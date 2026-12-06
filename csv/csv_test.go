@@ -152,99 +152,103 @@ func TestFlattenRecordComma(t *testing.T) {
 	if !areEqualFields(fields, want) {
 		t.Errorf("comma failed")
 	}
+
+	_, err = NewFlattenRecord('\n', header)
+	if err == nil {
+		t.Errorf("should reject '\n' as comma")
+	}
 }
 
 func TestFlattenRecord(t *testing.T) {
 	tests := []struct {
-		Name string
 		Data string
 		Want []quamina.Field
 	}{
-		{"Base", "aaa,bbb,ccc",
+		{"aaa,bbb,ccc",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"UTF-8", "a😁a,b😁😁,😁😁😁",
+		{"a😁a,b😁😁,😁😁😁",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("a😁a")},
 				{Path: []byte("B"), Val: []byte("b😁😁")},
 				{Path: []byte("C"), Val: []byte("😁😁😁")},
 			},
 		},
-		{"Empty", ",,",
+		{",,",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("")},
 				{Path: []byte("B"), Val: []byte("")},
 				{Path: []byte("C"), Val: []byte("")},
 			},
 		},
-		{"First empty", ",bbb,ccc",
+		{",bbb,ccc",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Last empty", "aaa,bbb,",
+		{"aaa,bbb,",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("")},
 			},
 		},
-		{"Quoted last empty", `"aaa","bbb",`,
+		{`"aaa","bbb",`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("")},
 			},
 		},
-		{"Quoted", `"aaa","bbb","ccc"`,
+		{`"aaa","bbb","ccc"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Quoted and unquoted", `"aaa",bbb,"ccc"`,
+		{`"aaa",bbb,"ccc"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Quoted and unquoted final", `"aaa","bbb",ccc`,
+		{`"aaa","bbb",ccc`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Quoted with \\n", "\"aaa\",\"b\nbb\",\"ccc\"",
+		{"\"aaa\",\"b\nbb\",\"ccc\"",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("b\nbb")},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Escape quote", `"aaa","b""bb","ccc"`,
+		{`"aaa","b""bb","ccc"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte(`b"bb`)},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Escape quote 2", `"aaa","b""b""b","ccc"`,
+		{`"aaa","b""b""b","ccc"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte(`b"b"b`)},
 				{Path: []byte("C"), Val: []byte("ccc")},
 			},
 		},
-		{"Escape quote last field", `"aaa","bbb","c""cc"`,
+		{`"aaa","bbb","c""cc"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("aaa")},
 				{Path: []byte("B"), Val: []byte("bbb")},
@@ -260,7 +264,7 @@ func TestFlattenRecord(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		t.Run(tt.Name, func(t *testing.T) {
+		t.Run(tt.Data, func(t *testing.T) {
 			record := []byte(tt.Data)
 			fields, err := fc.Flatten(record, nil)
 			if err != nil {
@@ -290,10 +294,11 @@ func FuzzFlatten(f *testing.F) {
 	fcSlow := NewFlattenSlowCSVRecord(',', "A,B,C")
 	f.Fuzz(func(t *testing.T, s0 string, s1 string, s2 string) {
 		s := strings.Join([]string{s0, s1, s2}, ",")
-		// TODO: Test with it too.
-		// Used because we assume the last \n was already removed.
-		s = strings.Replace(s, "\n", "", -1)
+		// We expect that all '\r' were removed.
 		s = strings.Replace(s, "\r", "", -1)
+		// This is to fix the fcSlow that uses a csv.Reader and when
+		// it finds a \n it thinks it's a new line.
+		s = strings.Replace(s, "\n", "", -1)
 
 		fs, err := fc.Flatten([]byte(s), nil)
 		fsSlow, errSlow := fcSlow.Flatten([]byte(s), nil)
