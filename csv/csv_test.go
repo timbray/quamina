@@ -255,6 +255,48 @@ func TestFlattenRecord(t *testing.T) {
 				{Path: []byte("C"), Val: []byte(`c"cc`)},
 			},
 		},
+		{"0,10,c",
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("0"), IsNumber: true},
+				{Path: []byte("B"), Val: []byte("10"), IsNumber: true},
+				{Path: []byte("C"), Val: []byte("c"), IsNumber: false},
+			},
+		},
+		{"-0,0.1234,3.14",
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("-0"), IsNumber: true},
+				{Path: []byte("B"), Val: []byte("0.1234"), IsNumber: true},
+				{Path: []byte("C"), Val: []byte("3.14"), IsNumber: true},
+			},
+		},
+		{"1e10,1.5e-4,-1E3",
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("1e10"), IsNumber: true},
+				{Path: []byte("B"), Val: []byte("1.5e-4"), IsNumber: true},
+				{Path: []byte("C"), Val: []byte("-1E3"), IsNumber: true},
+			},
+		},
+		{`"1e10","-4","30.10"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("1e10"), IsNumber: true},
+				{Path: []byte("B"), Val: []byte("-4"), IsNumber: true},
+				{Path: []byte("C"), Val: []byte("30.10"), IsNumber: true},
+			},
+		},
+		{`"0.3x","1Ee10","1e1x"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("0.3x"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte("1Ee10"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("1e1x"), IsNumber: false},
+			},
+		},
+		{`".35","1ee10","--5"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte(".35"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte("1ee10"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("--5"), IsNumber: false},
+			},
+		},
 	}
 
 	for _, tt := range tests {
@@ -372,7 +414,8 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 			Path:       []byte(fc.paths[i]),
 			Val:        []byte(record[i]),
 			ArrayTrail: nil,
-			IsNumber:   isNumberSlow([]byte(record[i])),
+			//IsNumber:   isNumberSlow([]byte(record[i])),
+			IsNumber: isNumber([]byte(record[i])),
 		}
 	}
 

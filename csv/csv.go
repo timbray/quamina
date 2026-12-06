@@ -163,11 +163,70 @@ func validateNonQuotedField(f []byte) error {
 	return nil
 }
 
-// TODO: Benchmark and see if it's fast enough.
-func isNumber(b []byte) bool {
-	return false
-	//_, err := strconv.ParseFloat(string(b), 64)
-	//return err == nil
+type numberState int
+
+const (
+	numberStartState numberState = iota
+	numberIntegralPartState
+	numberFracState
+	numberAfterEState
+	numberExpState
+)
+
+func isNumber(field []byte) bool {
+	if len(field) == 0 {
+		return false
+	}
+
+	state := numberStartState
+	// Range over bytes because a number must be 100% ASCII.
+	for _, ch := range field {
+		switch state {
+		case numberStartState:
+			switch ch {
+			case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				state = numberIntegralPartState
+			default:
+				return false
+			}
+		case numberIntegralPartState:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				// no-op
+			case '.':
+				state = numberFracState
+			case 'e', 'E':
+				state = numberAfterEState
+			default:
+				return false
+			}
+		case numberFracState:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				// no-op
+			case 'e', 'E':
+				state = numberAfterEState
+			default:
+				return false
+			}
+		case numberAfterEState:
+			switch ch {
+			case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				state = numberExpState
+			default:
+				return false
+			}
+		case numberExpState:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				// no-op
+			default:
+				return false
+			}
+		}
+	}
+
+	return true
 }
 
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event
