@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -61,10 +60,7 @@ func TestNewFlattenRecord(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.Header, func(t *testing.T) {
 			_, err := NewFlattenRecord(',', []byte(tt.Header))
-			gotErr := false
-			if err != nil {
-				gotErr = true
-			}
+			gotErr := err != nil
 			if gotErr != tt.WantErr {
 				t.Fatalf("gotErr: %v WantErr: %v", err, tt.WantErr)
 			}
@@ -109,7 +105,6 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 				t.Errorf("should error, got: %v", fields)
 			}
 		})
-
 	}
 }
 
@@ -337,10 +332,10 @@ func FuzzFlatten(f *testing.F) {
 	f.Fuzz(func(t *testing.T, s0 string, s1 string, s2 string) {
 		s := strings.Join([]string{s0, s1, s2}, ",")
 		// We expect that all '\r' were removed.
-		s = strings.Replace(s, "\r", "", -1)
+		s = strings.ReplaceAll(s, "\r", "")
 		// This is to fix the fcSlow that uses a csv.Reader and when
 		// it finds a \n it thinks it's a new line.
-		s = strings.Replace(s, "\n", "", -1)
+		s = strings.ReplaceAll(s, "\n", "")
 
 		fs, err := fc.Flatten([]byte(s), nil)
 		fsSlow, errSlow := fcSlow.Flatten([]byte(s), nil)
@@ -391,11 +386,6 @@ func (fc *FlattenSlowCSVRecord) Copy() quamina.Flattener {
 	}
 }
 
-func isNumberSlow(b []byte) bool {
-	_, err := strconv.ParseFloat(string(b), 64)
-	return err == nil
-}
-
 func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
 	r := gocsv.NewReader(bytes.NewReader(event))
 	r.Comma = fc.Comma
@@ -405,7 +395,7 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 		return nil, fmt.Errorf("invalid event: %w", err)
 	}
 	if len(record) != len(fc.paths) {
-		return nil, fmt.Errorf("event has a diferent number of fields (%d) than header (%d)",
+		return nil, fmt.Errorf("event has a different number of fields (%d) than header (%d)",
 			len(record), len(fc.paths))
 	}
 	fields := make([]quamina.Field, len(record))
@@ -414,8 +404,7 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 			Path:       []byte(fc.paths[i]),
 			Val:        []byte(record[i]),
 			ArrayTrail: nil,
-			//IsNumber:   isNumberSlow([]byte(record[i])),
-			IsNumber: isNumber([]byte(record[i])),
+			IsNumber:   isNumber([]byte(record[i])),
 		}
 	}
 

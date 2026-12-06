@@ -17,7 +17,7 @@ type FlattenRecord struct {
 	comma rune
 
 	// commaLen is the length of the comma, we accept a rune and a
-	// rune can have a lenght >= 1.
+	// rune can have a length >= 1.
 	commaLen int
 
 	// paths contains the names of each record field in order.
