@@ -24,19 +24,19 @@ func BenchmarkSplitHeader(b *testing.B) {
 
 func BenchmarkFlatten(b *testing.B) {
 	tests := []struct {
-		Name string
 		Data string
 	}{
-		{"Base", "aaa,bbb,ccc"},
-		{"UTF-8", "a😁a,b😁😁,😁😁😁"},
-		{"Quoted", `"aaa","bbb","ccc"`},
-		{"Quoted with \\n", "\"aaa\",\"b\nbb\",\"ccc\""},
-		{"Escape quote", `"aaa","b""bb","ccc"`},
-		{"Escape quote last field", `"aaa","bbb","c""cc"`},
+		{"aaa,bbb,ccc"},
+		{"a😁a,b😁😁,😁😁😁"},
+		{`"aaa","bbb","ccc"`},
+		{"\"aaa\",\"b\nbb\",\"ccc\""},
+		{`"aaa","b""bb","ccc"`},
+		{`"aaa","bbb","c""cc"`},
 	}
 
+	tracker := newFakeSegmentsTracker("A", "B", "C")
 	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
+		b.Run(tt.Data, func(b *testing.B) {
 			b.ReportAllocs()
 			record := []byte(tt.Data)
 			fc, err := NewFlattenRecord(',', []byte("A,B,C"))
@@ -44,32 +44,7 @@ func BenchmarkFlatten(b *testing.B) {
 				b.Fatal(err)
 			}
 			for b.Loop() {
-				fc.Flatten(record, nil)
-			}
-		})
-	}
-}
-
-func BenchmarkFlattenSlow(b *testing.B) {
-	tests := []struct {
-		Name string
-		Data string
-	}{
-		{"Base", "aaa,bbb,ccc"},
-		{"UTF-8", "a😁a,b😁😁,😁😁😁"},
-		{"Quoted", `"aaa","bbb","ccc"`},
-		{"Quoted with \\n", "\"aaa\",\"b\nbb\",\"ccc\""},
-		{"Escape quote", `"aaa","b""bb","ccc"`},
-		{"Escape quote last field", `"aaa","bbb","c""cc"`},
-	}
-
-	for _, tt := range tests {
-		b.Run(tt.Name, func(b *testing.B) {
-			b.ReportAllocs()
-			record := []byte(tt.Data)
-			fc := NewFlattenSlowCSVRecord(',', "A,B,C")
-			for b.Loop() {
-				fc.Flatten(record, nil)
+				fc.Flatten(record, tracker)
 			}
 		})
 	}

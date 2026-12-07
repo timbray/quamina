@@ -99,9 +99,10 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		tracker := newFakeSegmentsTracker("A", "B", "C")
 		t.Run(tt.Name, func(t *testing.T) {
 			record := []byte(tt.Data)
-			fields, err := fc.Flatten(record, nil)
+			fields, err := fc.Flatten(record, tracker)
 			if err == nil {
 				t.Errorf("should error, got: %v", fields)
 			}
@@ -116,7 +117,8 @@ func TestFlattenRecordCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	flattener := fc.Copy()
-	fields, err := flattener.Flatten([]byte("a,b,c"), nil)
+	tracker := newFakeSegmentsTracker("A", "B", "C")
+	fields, err := flattener.Flatten([]byte("a,b,c"), tracker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +138,8 @@ func TestFlattenRecordComma(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, err := fc.Flatten([]byte("a👀b👀c"), nil)
+	tracker := newFakeSegmentsTracker("A", "B", "C")
+	fields, err := fc.Flatten([]byte("a👀b👀c"), tracker)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,9 +340,85 @@ func TestFlattenRecord(t *testing.T) {
 			t.Fatal(err)
 		}
 
+		tracker := newFakeSegmentsTracker("A", "B", "C")
 		t.Run(tt.Data, func(t *testing.T) {
 			record := []byte(tt.Data)
-			fields, err := fc.Flatten(record, nil)
+			fields, err := fc.Flatten(record, tracker)
+			if err != nil {
+				t.Error(err)
+			}
+			if !areEqualFields(fields, tt.Want) {
+				t.Errorf("fields:\n%+v\ndifferent from\n%+v\n", fields, tt.Want)
+			}
+		})
+	}
+}
+
+func TestFlattenRecordWithQuamina(t *testing.T) {
+	header := "A,B,C"
+	fc, err := NewFlattenRecord(',', []byte(header))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	q, err := quamina.New(quamina.WithFlattener(fc))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := q.AddPattern("p1", `{"C": [10]}`); err != nil {
+		t.Fatal(err)
+	}
+
+	event := []byte("a,b,10")
+	m, err := q.MatchesForEvent(event)
+	if err != nil {
+		t.Fatalf("should not error")
+	}
+	if len(m) != 1 {
+		t.Fatalf("expected 1 match, got %v", len(m))
+	}
+}
+
+func TestFlattenRecordWithTracker(t *testing.T) {
+	tests := []struct {
+		Header      string
+		TrackFields []string
+		Data        string
+		Want        []quamina.Field
+	}{
+		{"A,B,C", []string{"A"}, "aaa,bbb,ccc",
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("aaa")},
+			},
+		},
+		{"A,B,C", []string{"B", "C"}, "aaa,bbb,ccc",
+			[]quamina.Field{
+				{Path: []byte("B"), Val: []byte("bbb")},
+				{Path: []byte("C"), Val: []byte("ccc")},
+			},
+		},
+		{"A,B,C", []string{"B", "C"}, `"aaa","bbb","ccc"`,
+			[]quamina.Field{
+				{Path: []byte("B"), Val: []byte("bbb")},
+				{Path: []byte("C"), Val: []byte("ccc")},
+			},
+		},
+		{"\"A\nB\",\"B\",\"A\nC\"", []string{"B", "A\nC"}, "aaa,bbb,ccc",
+			[]quamina.Field{
+				{Path: []byte("B"), Val: []byte("bbb")},
+				{Path: []byte("A\nC"), Val: []byte("ccc")},
+			},
+		},
+	}
+	for _, tt := range tests {
+		name := tt.Header + "_" + strings.Join(tt.TrackFields, ",") + "_" + tt.Data
+		t.Run(name, func(t *testing.T) {
+			fc, err := NewFlattenRecord(',', []byte(tt.Header))
+			if err != nil {
+				t.Fatal(err)
+			}
+			tracker := newFakeSegmentsTracker(tt.TrackFields...)
+			fields, err := fc.Flatten([]byte(tt.Data), tracker)
 			if err != nil {
 				t.Error(err)
 			}
@@ -365,6 +444,7 @@ func FuzzFlatten(f *testing.F) {
 		f.Fatal(err)
 	}
 	fcSlow := NewFlattenSlowCSVRecord(',', "A,B,C")
+	tracker := newFakeSegmentsTracker("A", "B", "C")
 	f.Fuzz(func(t *testing.T, s0 string, s1 string, s2 string) {
 		s := strings.Join([]string{s0, s1, s2}, ",")
 		// We expect that all '\r' were removed.
@@ -373,8 +453,8 @@ func FuzzFlatten(f *testing.F) {
 		// it finds a \n it thinks it's a new line.
 		s = strings.ReplaceAll(s, "\n", "")
 
-		fs, err := fc.Flatten([]byte(s), nil)
-		fsSlow, errSlow := fcSlow.Flatten([]byte(s), nil)
+		fs, err := fc.Flatten([]byte(s), tracker)
+		fsSlow, errSlow := fcSlow.Flatten([]byte(s), tracker)
 		if errSlow != nil && err == nil {
 			t.Fatalf("should error input %q: want: %+v\n got: %+v %+v",
 				s, errSlow, fs, err)
@@ -473,3 +553,30 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 
 	return fields, nil
 }
+
+type fakeSegmentsTracker struct {
+	used map[string]bool
+}
+
+func newFakeSegmentsTracker(segmentsUsed ...string) *fakeSegmentsTracker {
+	used := make(map[string]bool)
+	for _, s := range segmentsUsed {
+		used[s] = true
+	}
+	return &fakeSegmentsTracker{used: used}
+}
+
+func (*fakeSegmentsTracker) Get(segment []byte) (quamina.SegmentsTreeTracker, bool) {
+	return nil, false
+}
+func (*fakeSegmentsTracker) IsRoot() bool { return true }
+
+func (t *fakeSegmentsTracker) IsSegmentUsed(segment []byte) bool {
+	return t.used[string(segment)]
+}
+
+// Unimplemented.
+func (*fakeSegmentsTracker) PathForSegment(name []byte) []byte { return nil }
+func (*fakeSegmentsTracker) NodesCount() int                   { return -1 }
+func (*fakeSegmentsTracker) FieldsCount() int                  { return -1 }
+func (*fakeSegmentsTracker) String() string                    { return "unimplemented" }

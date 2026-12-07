@@ -25,7 +25,10 @@ type FlattenRecord struct {
 	paths [][]byte
 
 	// field is the index of the field being processed.
-	field  int
+	field int
+
+	// fields is a pre-allocated slice used to return the flatten
+	// fields.
 	fields []quamina.Field
 }
 
@@ -150,10 +153,6 @@ func (fc *FlattenRecord) Copy() quamina.Flattener {
 	}
 }
 
-func (fc *FlattenRecord) reset() {
-	fc.field = 0
-}
-
 func validateNonQuotedField(f []byte) error {
 	if bytes.ContainsRune(f, '\n') {
 		return errors.New("contains \n in non-quoted field")
@@ -267,13 +266,15 @@ func isNumber(field []byte) bool {
 	return true
 }
 
+func (fc *FlattenRecord) reset() {
+	fc.field = 0
+	fc.fields = fc.fields[:0]
+}
+
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event
 // bytes while the matcher is running, grave disorder will ensue.
-func (fc *FlattenRecord) Flatten(event []byte, _ quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
+func (fc *FlattenRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
 	fc.reset()
-
-	// TODO: Could tracker be used to check if all fields after N can be ignored?
-	// Is this safe or do we need to check if they are valid fields?
 
 parseField:
 	for fc.field < len(fc.paths) {
@@ -292,11 +293,14 @@ parseField:
 			if err := validateNonQuotedField(val); err != nil {
 				return nil, err
 			}
-			fc.fields[fc.field] = quamina.Field{
-				Path:       fc.paths[fc.field],
-				Val:        val,
-				ArrayTrail: nil,
-				IsNumber:   isNumber(val),
+			if tracker.IsSegmentUsed(fc.paths[fc.field]) {
+				f := quamina.Field{
+					Path:       fc.paths[fc.field],
+					Val:        val,
+					ArrayTrail: nil,
+					IsNumber:   isNumber(val),
+				}
+				fc.fields = append(fc.fields, f)
 			}
 			event = event[end:]
 			fc.field++
@@ -320,24 +324,32 @@ parseField:
 				switch r, size := utf8.DecodeRune(event[i+1:]); {
 				case r == '"':
 					// "" sequence (escape quote).
-					// Append the text + one '"'.
-					fieldBuffer = append(fieldBuffer, event[:i+1]...)
+
+					// Avoid allocation for non-used paths.
+					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
+						// Append the text + one '"'.
+						fieldBuffer = append(fieldBuffer, event[:i+1]...)
+					}
 					// skip text""
 					event = event[i+2:]
 
 				case r == fc.comma || size == 0:
 					// `",` sequence (end of field).
 					// end of sequence (end of last field).
-					val := event[:i]
-					if len(fieldBuffer) != 0 {
-						fieldBuffer = append(fieldBuffer, event[:i]...)
-						val = fieldBuffer
-					}
-					fc.fields[fc.field] = quamina.Field{
-						Path:       fc.paths[fc.field],
-						Val:        val,
-						ArrayTrail: nil,
-						IsNumber:   isNumber(val),
+
+					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
+						val := event[:i]
+						if len(fieldBuffer) != 0 {
+							fieldBuffer = append(fieldBuffer, event[:i]...)
+							val = fieldBuffer
+						}
+						f := quamina.Field{
+							Path:       fc.paths[fc.field],
+							Val:        val,
+							ArrayTrail: nil,
+							IsNumber:   isNumber(val),
+						}
+						fc.fields = append(fc.fields, f)
 					}
 					fc.field++
 
