@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -271,9 +272,9 @@ func TestFlattenRecord(t *testing.T) {
 				{Path: []byte("C"), Val: []byte("-1E3"), IsNumber: true},
 			},
 		},
-		{`"1e10","-4","30.10"`,
+		{`"1e+1","-4","30.10"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("1e10"), IsNumber: true},
+				{Path: []byte("A"), Val: []byte("1e+1"), IsNumber: true},
 				{Path: []byte("B"), Val: []byte("-4"), IsNumber: true},
 				{Path: []byte("C"), Val: []byte("30.10"), IsNumber: true},
 			},
@@ -287,9 +288,44 @@ func TestFlattenRecord(t *testing.T) {
 		},
 		{`".35","1ee10","--5"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte(".35"), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(".35"), IsNumber: true},
 				{Path: []byte("B"), Val: []byte("1ee10"), IsNumber: false},
 				{Path: []byte("C"), Val: []byte("--5"), IsNumber: false},
+			},
+		},
+		{`"1e-","1e+","1e"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("1e-"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte("1e+"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("1e"), IsNumber: false},
+			},
+		},
+		{`"-","+","e"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("-"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte("+"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("e"), IsNumber: false},
+			},
+		},
+		{`"-.2",".","NAN"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("-.2"), IsNumber: true},
+				{Path: []byte("B"), Val: []byte("."), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("NAN"), IsNumber: false},
+			},
+		},
+		{`"0.",".0","+0"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("0."), IsNumber: true},
+				{Path: []byte("B"), Val: []byte(".0"), IsNumber: true},
+				{Path: []byte("C"), Val: []byte("+0"), IsNumber: false},
+			},
+		},
+		{`"0E","-.","inf"`,
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("0E"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte("-."), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("inf"), IsNumber: false},
 			},
 		},
 	}
@@ -386,6 +422,33 @@ func (fc *FlattenSlowCSVRecord) Copy() quamina.Flattener {
 	}
 }
 
+func slowIsNumber(field []byte) bool {
+	f := string(field)
+	if len(field) == 0 || field[0] == '+' {
+		return false
+	}
+	if strings.HasPrefix(f, "0x") || strings.HasPrefix(f, "0X") {
+		return false
+	}
+	if strings.Contains(f, "_") {
+		return false
+	}
+	if strings.EqualFold(f, "nan") {
+		return false
+	}
+	if strings.EqualFold(f, "inf") {
+		return false
+	}
+	if strings.EqualFold(f, "+inf") {
+		return false
+	}
+	if strings.EqualFold(f, "-inf") {
+		return false
+	}
+	_, err := strconv.ParseFloat(f, 64)
+	return err == nil
+}
+
 func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
 	r := gocsv.NewReader(bytes.NewReader(event))
 	r.Comma = fc.Comma
@@ -404,7 +467,7 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 			Path:       []byte(fc.paths[i]),
 			Val:        []byte(record[i]),
 			ArrayTrail: nil,
-			IsNumber:   isNumber([]byte(record[i])),
+			IsNumber:   slowIsNumber([]byte(record[i])),
 		}
 	}
 

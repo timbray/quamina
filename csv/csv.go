@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"strconv"
 	"unicode/utf8"
 
 	"quamina.net/go/quamina/v2"
@@ -167,6 +168,7 @@ type numberState int
 
 const (
 	numberStartState numberState = iota
+	numberAfterInitialMinus
 	numberIntegralPartState
 	numberFracState
 	numberAfterEState
@@ -178,14 +180,37 @@ func isNumber(field []byte) bool {
 		return false
 	}
 
+	hasE := false
 	state := numberStartState
 	// Range over bytes because a number must be 100% ASCII.
-	for _, ch := range field {
+	for i := 0; i < len(field); i++ {
+		ch := field[i]
 		switch state {
 		case numberStartState:
 			switch ch {
-			case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				state = numberIntegralPartState
+			case '-':
+				state = numberAfterInitialMinus
+			case '.':
+				// Reject ".".
+				if i == len(field)-1 {
+					return false
+				}
+				state = numberFracState
+			default:
+				return false
+			}
+		case numberAfterInitialMinus:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				state = numberIntegralPartState
+			case '.':
+				// Reject "-.".
+				if i == len(field)-1 {
+					return false
+				}
+				state = numberFracState
 			default:
 				return false
 			}
@@ -196,6 +221,7 @@ func isNumber(field []byte) bool {
 			case '.':
 				state = numberFracState
 			case 'e', 'E':
+				hasE = true
 				state = numberAfterEState
 			default:
 				return false
@@ -205,13 +231,14 @@ func isNumber(field []byte) bool {
 			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				// no-op
 			case 'e', 'E':
+				hasE = true
 				state = numberAfterEState
 			default:
 				return false
 			}
 		case numberAfterEState:
 			switch ch {
-			case '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			case '+', '-', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				state = numberExpState
 			default:
 				return false
@@ -223,6 +250,17 @@ func isNumber(field []byte) bool {
 			default:
 				return false
 			}
+		}
+	}
+	last := field[len(field)-1]
+	if last == '-' || last == '+' || last == 'e' || last == 'E' {
+		return false
+	}
+	// Slow path to ensure that big numbers fit in a float64.
+	if len(field) > 18 || hasE {
+		_, err := strconv.ParseFloat(string(field), 64)
+		if err != nil {
+			return false
 		}
 	}
 
