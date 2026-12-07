@@ -61,7 +61,9 @@ const (
 	fjInArrayState
 	fjAfterValueState
 	fjNumberStartState
+	fjNumberAfterInitialMinusState
 	fjNumberIntegralPartState
+	fjNumberAfterFracPointState
 	fjNumberFracState
 	fjNumberAfterEState
 	fjNumberExpState
@@ -458,21 +460,37 @@ func (fj *flattenJSON) readNumber() ([]byte, error) {
 		case fjNumberStartState:
 			switch ch {
 			case '-':
-				state = fjNumberIntegralPartState
+				state = fjNumberAfterInitialMinusState
 			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				state = fjNumberIntegralPartState
+			}
+		case fjNumberAfterInitialMinusState:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				state = fjNumberIntegralPartState
+			default:
+				fj.eventIndex = i
+				return nil, fj.error(fmt.Sprintf("illegal char '%c' in number", ch))
 			}
 		case fjNumberIntegralPartState:
 			switch ch {
 			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				// no-op
 			case '.':
-				state = fjNumberFracState
+				state = fjNumberAfterFracPointState
 			case 'e', 'E':
 				state = fjNumberAfterEState
 			case ',', ']', '}', ' ', '\t', '\n', '\r':
 				fj.eventIndex = i - 1
 				return fj.event[numStart:i], nil
+			default:
+				fj.eventIndex = i
+				return nil, fj.error(fmt.Sprintf("illegal char '%c' in number", ch))
+			}
+		case fjNumberAfterFracPointState:
+			switch ch {
+			case '0', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+				state = fjNumberFracState
 			default:
 				fj.eventIndex = i
 				return nil, fj.error(fmt.Sprintf("illegal char '%c' in number", ch))
@@ -493,7 +511,7 @@ func (fj *flattenJSON) readNumber() ([]byte, error) {
 			}
 		case fjNumberAfterEState:
 			switch ch {
-			case '-', '1', '2', '3', '4', '5', '6', '7', '8', '9':
+			case '+', '-', '1', '2', '3', '4', '5', '6', '7', '8', '9':
 				// no-op
 			default:
 				fj.eventIndex = i
