@@ -306,6 +306,11 @@ func TestFJErrorCases(t *testing.T) {
 		`{"a": "\`,
 		`{"a": -z}`,
 		`{"a": 23ez}`,
+		`{"a": -.5}`,
+		`{"a": 1.e2}`,
+		`{"a": 1.}`,
+		`{"a": 2.1e--3}`,
+		`{"a": 2.1e+-3}`,
 	}
 	for i, shouldFail := range shouldFails {
 		_, err := fj.Flatten([]byte(shouldFail), matcher.getSegmentsTreeTracker())
