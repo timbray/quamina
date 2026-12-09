@@ -14,7 +14,7 @@ import (
 	"quamina.net/go/quamina/v2"
 )
 
-func TestNewFlattenRecord(t *testing.T) {
+func TestNewFlattenCSVRecord(t *testing.T) {
 	tests := []struct {
 		Header  string
 		WantErr bool
@@ -56,11 +56,12 @@ func TestNewFlattenRecord(t *testing.T) {
 		{"a,b,c,\n", true},
 		{`"",b,c`, true},
 		{`a,b,""`, true},
+		{`a,a,c`, true},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.Header, func(t *testing.T) {
-			_, err := NewFlattenRecord(',', []byte(tt.Header))
+			_, err := NewFlattenCSVRecord(',', []byte(tt.Header))
 			gotErr := err != nil
 			if gotErr != tt.WantErr {
 				t.Fatalf("gotErr: %v WantErr: %v", err, tt.WantErr)
@@ -94,7 +95,7 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 
 	for _, tt := range tests {
 		header := []byte("A,B,C")
-		fc, err := NewFlattenRecord(',', header)
+		fc, err := NewFlattenCSVRecord(',', header)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +113,7 @@ func TestFlattenRecordShouldFail(t *testing.T) {
 
 func TestFlattenRecordCopy(t *testing.T) {
 	header := []byte("A,B,C")
-	fc, err := NewFlattenRecord(',', header)
+	fc, err := NewFlattenCSVRecord(',', header)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -134,7 +135,7 @@ func TestFlattenRecordCopy(t *testing.T) {
 
 func TestFlattenRecordComma(t *testing.T) {
 	header := []byte("A👀B👀C")
-	fc, err := NewFlattenRecord('👀', header)
+	fc, err := NewFlattenCSVRecord('👀', header)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +153,7 @@ func TestFlattenRecordComma(t *testing.T) {
 		t.Errorf("comma failed")
 	}
 
-	_, err = NewFlattenRecord('\n', header)
+	_, err = NewFlattenCSVRecord('\n', header)
 	if err == nil {
 		t.Errorf("should reject '\n' as comma")
 	}
@@ -331,11 +332,18 @@ func TestFlattenRecord(t *testing.T) {
 				{Path: []byte("C"), Val: []byte("inf"), IsNumber: false},
 			},
 		},
+		{"1a,,1" + strings.Repeat("0", 400),
+			[]quamina.Field{
+				{Path: []byte("A"), Val: []byte("1a"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(""), IsNumber: false},
+				{Path: []byte("C"), Val: []byte("1" + strings.Repeat("0", 400)), IsNumber: false},
+			},
+		},
 	}
 
 	for _, tt := range tests {
 		header := []byte("A,B,C")
-		fc, err := NewFlattenRecord(',', header)
+		fc, err := NewFlattenCSVRecord(',', header)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -356,7 +364,7 @@ func TestFlattenRecord(t *testing.T) {
 
 func TestFlattenRecordWithQuamina(t *testing.T) {
 	header := "A,B,C"
-	fc, err := NewFlattenRecord(',', []byte(header))
+	fc, err := NewFlattenCSVRecord(',', []byte(header))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,7 +421,7 @@ func TestFlattenRecordWithTracker(t *testing.T) {
 	for _, tt := range tests {
 		name := tt.Header + "_" + strings.Join(tt.TrackFields, ",") + "_" + tt.Data
 		t.Run(name, func(t *testing.T) {
-			fc, err := NewFlattenRecord(',', []byte(tt.Header))
+			fc, err := NewFlattenCSVRecord(',', []byte(tt.Header))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -439,7 +447,7 @@ func FuzzFlatten(f *testing.F) {
 		f.Add(tc[0], tc[1], tc[2])
 	}
 
-	fc, err := NewFlattenRecord(',', []byte("A,B,C"))
+	fc, err := NewFlattenCSVRecord(',', []byte("A,B,C"))
 	if err != nil {
 		f.Fatal(err)
 	}

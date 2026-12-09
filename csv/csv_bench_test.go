@@ -7,6 +7,7 @@ import (
 )
 
 func BenchmarkSplitHeader(b *testing.B) {
+	// Expect to have 1 allocation + at most 1 per escape.
 	headers := [][]byte{
 		[]byte("a,b,c"),
 		[]byte(`"a","b","c"`),
@@ -16,13 +17,17 @@ func BenchmarkSplitHeader(b *testing.B) {
 		b.Run(string(header), func(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
-				splitHeader(',', header)
+				_, err := splitHeader(',', header)
+				if err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}
 }
 
 func BenchmarkFlatten(b *testing.B) {
+	// Expect to have 0 allocation + at most 1 per escape.
 	tests := []struct {
 		Data string
 	}{
@@ -39,12 +44,15 @@ func BenchmarkFlatten(b *testing.B) {
 		b.Run(tt.Data, func(b *testing.B) {
 			b.ReportAllocs()
 			record := []byte(tt.Data)
-			fc, err := NewFlattenRecord(',', []byte("A,B,C"))
+			fc, err := NewFlattenCSVRecord(',', []byte("A,B,C"))
 			if err != nil {
 				b.Fatal(err)
 			}
 			for b.Loop() {
-				fc.Flatten(record, tracker)
+				_, err := fc.Flatten(record, tracker)
+				if err != nil {
+					b.Fatal(err)
+				}
 			}
 		})
 	}

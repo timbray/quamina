@@ -10,8 +10,8 @@ import (
 	"quamina.net/go/quamina/v2"
 )
 
-// FlattenRecord is used to flatten CSV records.
-type FlattenRecord struct {
+// FlattenCSVRecord is used to flatten CSV records.
+type FlattenCSVRecord struct {
 	// comma is the field delimiter.
 	// Comma must be a valid rune and must not be \r, \n,
 	// or the Unicode replacement character (0xFFFD).
@@ -32,14 +32,14 @@ type FlattenRecord struct {
 	fields []quamina.Field
 }
 
-// NewFlattenRecords returns a [quamina.Flattener] for CSV records, it does
+// NewFlattenCSVRecord returns a [quamina.Flattener] for CSV records, it does
 // not flatten a CSV file, it only flatten a record (line).
 // The comma is the separator used in the CSV record and the header is used
-// to know how many fields ared expect and to match against them.
+// to know how many fields are expect and to match against them.
 //
 // The FlattenRecord expects that the records does not have the trailling '\n'
 // and to have no '\r'.
-func NewFlattenRecord(comma rune, header []byte) (*FlattenRecord, error) {
+func NewFlattenCSVRecord(comma rune, header []byte) (*FlattenCSVRecord, error) {
 	if !validComma(comma) {
 		return nil, errors.New("invalid comma")
 	}
@@ -50,7 +50,7 @@ func NewFlattenRecord(comma rune, header []byte) (*FlattenRecord, error) {
 	if err := validatePaths(paths); err != nil {
 		return nil, err
 	}
-	return &FlattenRecord{
+	return &FlattenCSVRecord{
 		comma:    comma,
 		commaLen: utf8.RuneLen(comma),
 		paths:    paths,
@@ -58,56 +58,56 @@ func NewFlattenRecord(comma rune, header []byte) (*FlattenRecord, error) {
 	}, nil
 }
 
-func splitHeader(comma rune, event []byte) ([][]byte, error) {
+func splitHeader(comma rune, header []byte) ([][]byte, error) {
 	paths := make([][]byte, 0, 8)
 	commaLen := utf8.RuneLen(comma)
 
 parseField:
 	for {
-		if len(event) == 0 || event[0] != '"' { // Non-quoted field.
-			end := bytes.IndexRune(event, comma)
+		if len(header) == 0 || header[0] != '"' { // Non-quoted field.
+			end := bytes.IndexRune(header, comma)
 			if end < 0 { // Last field.
-				end = len(event)
+				end = len(header)
 			}
-			val := event[:end]
+			val := header[:end]
 			if err := validateNonQuotedField(val); err != nil {
 				return nil, err
 			}
 			paths = append(paths, val)
-			event = event[end:]
+			header = header[end:]
 
-			if len(event) == 0 {
+			if len(header) == 0 {
 				return paths, nil
 			}
-			event = event[commaLen:]
+			header = header[commaLen:]
 		} else { // Quoted field.
-			event = event[1:] // Skip '"'.
+			header = header[1:] // Skip '"'.
 			var fieldBuffer []byte
 			for {
-				i := bytes.IndexByte(event, '"')
+				i := bytes.IndexByte(header, '"')
 				if i < 0 {
-					return nil, errors.New("header: invalid record")
+					return nil, errors.New("header: record missing end-quote")
 				}
-				switch r, size := utf8.DecodeRune(event[i+1:]); {
+				switch r, size := utf8.DecodeRune(header[i+1:]); {
 				case r == '"':
 					// "" sequence (escape quote).
 					// Append the text + one '"'.
-					fieldBuffer = append(fieldBuffer, event[:i+1]...)
+					fieldBuffer = append(fieldBuffer, header[:i+1]...)
 					// skip text""
-					event = event[i+2:]
+					header = header[i+2:]
 				case r == comma || size == 0:
 					// `",` sequence (end of field).
 					// end of sequence (end of last field).
-					val := event[:i]
+					val := header[:i]
 					if len(fieldBuffer) != 0 {
-						fieldBuffer = append(fieldBuffer, event[:i]...)
+						fieldBuffer = append(fieldBuffer, header[:i]...)
 						val = fieldBuffer
 					}
 					paths = append(paths, val)
 					if size == 0 {
 						return paths, nil
 					} else {
-						event = event[i+1+commaLen:]
+						header = header[i+1+commaLen:]
 					}
 
 					continue parseField
@@ -129,7 +129,7 @@ func validComma(r rune) bool {
 // validatePaths checks if the paths (header fields) are not empty
 // and that there is no repeated path.
 func validatePaths(paths [][]byte) error {
-	m := make(map[string]struct{}, len(paths))
+	m := make(map[string]bool, len(paths))
 	for _, path := range paths {
 		s := string(path)
 		if len(s) == 0 {
@@ -138,14 +138,14 @@ func validatePaths(paths [][]byte) error {
 		if _, exist := m[s]; exist {
 			return errors.New("header: contains two fields with the same name")
 		}
-		m[s] = struct{}{}
+		m[s] = true
 	}
 	return nil
 }
 
 // Copy implements the [quamina.Flattener] interface.
-func (fc *FlattenRecord) Copy() quamina.Flattener {
-	return &FlattenRecord{
+func (fc *FlattenCSVRecord) Copy() quamina.Flattener {
+	return &FlattenCSVRecord{
 		comma:    fc.comma,
 		commaLen: fc.commaLen,
 		paths:    fc.paths,
@@ -266,14 +266,14 @@ func isNumber(field []byte) bool {
 	return true
 }
 
-func (fc *FlattenRecord) reset() {
+func (fc *FlattenCSVRecord) reset() {
 	fc.field = 0
 	fc.fields = fc.fields[:0]
 }
 
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event
 // bytes while the matcher is running, grave disorder will ensue.
-func (fc *FlattenRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
+func (fc *FlattenCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTreeTracker) ([]quamina.Field, error) {
 	fc.reset()
 
 parseField:
@@ -319,7 +319,7 @@ parseField:
 			for {
 				i := bytes.IndexByte(event, '"')
 				if i < 0 {
-					return nil, errors.New("FlattenRecord: invalid record")
+					return nil, errors.New("FlattenRecord: record missing end-quote")
 				}
 				switch r, size := utf8.DecodeRune(event[i+1:]); {
 				case r == '"':
