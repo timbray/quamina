@@ -124,9 +124,9 @@ func TestFlattenRecordCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []quamina.Field{
-		{Path: []byte("A"), Val: []byte("a")},
-		{Path: []byte("B"), Val: []byte("b")},
-		{Path: []byte("C"), Val: []byte("c")},
+		{Path: []byte("A"), Val: []byte(`"a"`)},
+		{Path: []byte("B"), Val: []byte(`"b"`)},
+		{Path: []byte("C"), Val: []byte(`"c"`)},
 	}
 	if !areEqualFields(fields, want) {
 		t.Errorf("copy failed")
@@ -145,9 +145,9 @@ func TestFlattenRecordComma(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []quamina.Field{
-		{Path: []byte("A"), Val: []byte("a")},
-		{Path: []byte("B"), Val: []byte("b")},
-		{Path: []byte("C"), Val: []byte("c")},
+		{Path: []byte("A"), Val: []byte(`"a"`)},
+		{Path: []byte("B"), Val: []byte(`"b"`)},
+		{Path: []byte("C"), Val: []byte(`"c"`)},
 	}
 	if !areEqualFields(fields, want) {
 		t.Errorf("comma failed")
@@ -166,100 +166,100 @@ func TestFlattenRecord(t *testing.T) {
 	}{
 		{"aaa,bbb,ccc",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{"a😁a,b😁😁,😁😁😁",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("a😁a")},
-				{Path: []byte("B"), Val: []byte("b😁😁")},
-				{Path: []byte("C"), Val: []byte("😁😁😁")},
+				{Path: []byte("A"), Val: []byte(`"a😁a"`)},
+				{Path: []byte("B"), Val: []byte(`"b😁😁"`)},
+				{Path: []byte("C"), Val: []byte(`"😁😁😁"`)},
 			},
 		},
 		{",,",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("")},
-				{Path: []byte("B"), Val: []byte("")},
-				{Path: []byte("C"), Val: []byte("")},
+				{Path: []byte("A"), Val: []byte(`""`)},
+				{Path: []byte("B"), Val: []byte(`""`)},
+				{Path: []byte("C"), Val: []byte(`""`)},
 			},
 		},
 		{",bbb,ccc",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`""`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{"aaa,bbb,",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`""`)},
 			},
 		},
 		{`"aaa","bbb",`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`""`)},
 			},
 		},
 		{`"aaa","bbb","ccc"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{`"aaa",bbb,"ccc"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{`"aaa","bbb",ccc`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{"\"aaa\",\"b\nbb\",\"ccc\"",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("b\nbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte("\"aaa\"")},
+				{Path: []byte("B"), Val: []byte("\"b\nbb\"")},
+				{Path: []byte("C"), Val: []byte("\"ccc\"")},
 			},
 		},
 		{`"aaa","b""bb","ccc"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte(`b"bb`)},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"b"bb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{`"aaa","b""b""b","ccc"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte(`b"b"b`)},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"b"b"b"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{`"aaa","bbb","c""cc"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte(`c"cc`)},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"c"cc"`)},
 			},
 		},
 		{"0,10,c",
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("0"), IsNumber: true},
 				{Path: []byte("B"), Val: []byte("10"), IsNumber: true},
-				{Path: []byte("C"), Val: []byte("c"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"c"`), IsNumber: false},
 			},
 		},
 		{"-0,0.1234,3.14",
@@ -285,58 +285,58 @@ func TestFlattenRecord(t *testing.T) {
 		},
 		{`"0.3x","1Ee10","1e1x"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("0.3x"), IsNumber: false},
-				{Path: []byte("B"), Val: []byte("1Ee10"), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("1e1x"), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(`"0.3x"`), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"1Ee10"`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"1e1x"`), IsNumber: false},
 			},
 		},
 		{`".35","1ee10","--5"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte(".35"), IsNumber: true},
-				{Path: []byte("B"), Val: []byte("1ee10"), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("--5"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"1ee10"`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"--5"`), IsNumber: false},
 			},
 		},
 		{`"1e-","1e+","1e"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("1e-"), IsNumber: false},
-				{Path: []byte("B"), Val: []byte("1e+"), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("1e"), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(`"1e-"`), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"1e+"`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"1e"`), IsNumber: false},
 			},
 		},
 		{`"-","+","e"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("-"), IsNumber: false},
-				{Path: []byte("B"), Val: []byte("+"), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("e"), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(`"-"`), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"+"`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"e"`), IsNumber: false},
 			},
 		},
 		{`"-.2",".","NAN"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("-.2"), IsNumber: true},
-				{Path: []byte("B"), Val: []byte("."), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("NAN"), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"."`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"NAN"`), IsNumber: false},
 			},
 		},
 		{`"0.",".0","+0"`,
 			[]quamina.Field{
 				{Path: []byte("A"), Val: []byte("0."), IsNumber: true},
 				{Path: []byte("B"), Val: []byte(".0"), IsNumber: true},
-				{Path: []byte("C"), Val: []byte("+0"), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"+0"`), IsNumber: false},
 			},
 		},
 		{`"0E","-.","inf"`,
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("0E"), IsNumber: false},
-				{Path: []byte("B"), Val: []byte("-."), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("inf"), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(`"0E"`), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`"-."`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"inf"`), IsNumber: false},
 			},
 		},
-		{"1a,,1" + strings.Repeat("0", 400),
+		{"1a,\"\",1" + strings.Repeat("0", 400),
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("1a"), IsNumber: false},
-				{Path: []byte("B"), Val: []byte(""), IsNumber: false},
-				{Path: []byte("C"), Val: []byte("1" + strings.Repeat("0", 400)), IsNumber: false},
+				{Path: []byte("A"), Val: []byte(`"1a"`), IsNumber: false},
+				{Path: []byte("B"), Val: []byte(`""`), IsNumber: false},
+				{Path: []byte("C"), Val: []byte(`"1` + strings.Repeat("0", 400) + `"`), IsNumber: false},
 			},
 		},
 	}
@@ -385,6 +385,19 @@ func TestFlattenRecordWithQuamina(t *testing.T) {
 	if len(m) != 1 {
 		t.Fatalf("expected 1 match, got %v", len(m))
 	}
+
+	event = []byte("\"hello world\",avocado,10")
+	err = q.AddPattern("p2", `{"A": ["hello world"], "B": ["avocado"]}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err = q.MatchesForEvent(event)
+	if err != nil {
+		t.Fatalf("should not error")
+	}
+	if len(m) != 2 {
+		t.Fatalf("expected 2 match, got %v", len(m))
+	}
 }
 
 func TestFlattenRecordWithTracker(t *testing.T) {
@@ -396,25 +409,25 @@ func TestFlattenRecordWithTracker(t *testing.T) {
 	}{
 		{"A,B,C", []string{"A"}, "aaa,bbb,ccc",
 			[]quamina.Field{
-				{Path: []byte("A"), Val: []byte("aaa")},
+				{Path: []byte("A"), Val: []byte(`"aaa"`)},
 			},
 		},
 		{"A,B,C", []string{"B", "C"}, "aaa,bbb,ccc",
 			[]quamina.Field{
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{"A,B,C", []string{"B", "C"}, `"aaa","bbb","ccc"`,
 			[]quamina.Field{
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("C"), Val: []byte("ccc")},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("C"), Val: []byte(`"ccc"`)},
 			},
 		},
 		{"\"A\nB\",\"B\",\"A\nC\"", []string{"B", "A\nC"}, "aaa,bbb,ccc",
 			[]quamina.Field{
-				{Path: []byte("B"), Val: []byte("bbb")},
-				{Path: []byte("A\nC"), Val: []byte("ccc")},
+				{Path: []byte("B"), Val: []byte(`"bbb"`)},
+				{Path: []byte("A\nC"), Val: []byte(`"ccc"`)},
 			},
 		},
 	}
@@ -551,11 +564,16 @@ func (fc *FlattenSlowCSVRecord) Flatten(event []byte, tracker quamina.SegmentsTr
 	}
 	fields := make([]quamina.Field, len(record))
 	for i := range record {
+		val := record[i]
+		isNum := slowIsNumber([]byte(record[i]))
+		if !isNum {
+			val = `"` + record[i] + `"`
+		}
 		fields[i] = quamina.Field{
 			Path:       []byte(fc.paths[i]),
-			Val:        []byte(record[i]),
+			Val:        []byte(val),
 			ArrayTrail: nil,
-			IsNumber:   slowIsNumber([]byte(record[i])),
+			IsNumber:   isNum,
 		}
 	}
 

@@ -27,7 +27,8 @@ func BenchmarkSplitHeader(b *testing.B) {
 }
 
 func BenchmarkFlatten(b *testing.B) {
-	// Expect to have 0 allocation + at most 1 per escape.
+	// Expect to have 1 allocation per unquoted field
+	// + at most 1 per escape.
 	tests := []struct {
 		Data string
 	}{

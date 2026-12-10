@@ -266,6 +266,18 @@ func isNumber(field []byte) bool {
 	return true
 }
 
+func quote(v []byte) []byte {
+	q := make([]byte, len(v)+2)
+	q[0] = '"'
+	copy(q[1:], v)
+	q[len(q)-1] = '"'
+	return q
+}
+
+func unquote(v []byte) []byte {
+	return v[1 : len(v)-1]
+}
+
 func (fc *FlattenCSVRecord) reset() {
 	fc.field = 0
 	fc.fields = fc.fields[:0]
@@ -294,11 +306,15 @@ parseField:
 				return nil, err
 			}
 			if tracker.IsSegmentUsed(fc.paths[fc.field]) {
+				isNum := isNumber(val)
+				if !isNum {
+					val = quote(val)
+				}
 				f := quamina.Field{
 					Path:       fc.paths[fc.field],
 					Val:        val,
 					ArrayTrail: nil,
-					IsNumber:   isNumber(val),
+					IsNumber:   isNum,
 				}
 				fc.fields = append(fc.fields, f)
 			}
@@ -313,11 +329,22 @@ parseField:
 			}
 		} else {
 			// Quoted field.
-			event = event[1:] // Skip '"'.
+			skipFirstQuote := true
 
 			var fieldBuffer []byte
 			for {
-				i := bytes.IndexByte(event, '"')
+				i := 0
+				if skipFirstQuote {
+					i = bytes.IndexByte(event[1:], '"')
+					// If the next quote is found sum the offset of the starting quote,
+					// else keep it as -1 to return the correct error.
+					if i >= 0 {
+						i++
+					}
+					skipFirstQuote = false
+				} else {
+					i = bytes.IndexByte(event, '"')
+				}
 				if i < 0 {
 					return nil, errors.New("FlattenRecord: record missing end-quote")
 				}
@@ -338,16 +365,20 @@ parseField:
 					// end of sequence (end of last field).
 
 					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
-						val := event[:i]
+						val := event[:i+1] // i + len('"').
 						if len(fieldBuffer) != 0 {
-							fieldBuffer = append(fieldBuffer, event[:i]...)
+							fieldBuffer = append(fieldBuffer, event[:i+1]...)
 							val = fieldBuffer
+						}
+						isNum := isNumber(unquote(val))
+						if isNum {
+							val = unquote(val)
 						}
 						f := quamina.Field{
 							Path:       fc.paths[fc.field],
 							Val:        val,
 							ArrayTrail: nil,
-							IsNumber:   isNumber(val),
+							IsNumber:   isNum,
 						}
 						fc.fields = append(fc.fields, f)
 					}
