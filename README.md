@@ -136,8 +136,8 @@ have corner cases; details are covered in
 The first step in finding matches for an Event is
 “flattening” it, which is to say turning it
 into a list of pathname/value pairs called Fields. Quamina
-defines a `Flattener` interface type and has a built-in
-`Flattener` for JSON.
+defines a `Flattener` interface type and has built-in
+`Flattener`s for JSON and [CSV](CSV.md).
 
 Note that should you wish to process Events
 in a format other than JSON, you can implement
