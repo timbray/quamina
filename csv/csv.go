@@ -27,6 +27,9 @@ type FlattenCSVRecord struct {
 	// field is the index of the field being processed.
 	field int
 
+	// buffers are used to avoid allocations when quoting fields.
+	buffers []*bytes.Buffer
+
 	// fields is a pre-allocated slice used to return the flatten
 	// fields.
 	fields []quamina.Field
@@ -50,10 +53,15 @@ func NewFlattenCSVRecord(comma rune, header []byte) (*FlattenCSVRecord, error) {
 	if err := validatePaths(paths); err != nil {
 		return nil, err
 	}
+	buffers := make([]*bytes.Buffer, len(paths))
+	for i := range buffers {
+		buffers[i] = new(bytes.Buffer)
+	}
 	return &FlattenCSVRecord{
 		comma:    comma,
 		commaLen: utf8.RuneLen(comma),
 		paths:    paths,
+		buffers:  buffers,
 		fields:   make([]quamina.Field, len(paths)),
 	}, nil
 }
@@ -145,10 +153,15 @@ func validatePaths(paths [][]byte) error {
 
 // Copy implements the [quamina.Flattener] interface.
 func (fc *FlattenCSVRecord) Copy() quamina.Flattener {
+	buffers := make([]*bytes.Buffer, len(fc.paths))
+	for i := range buffers {
+		buffers[i] = new(bytes.Buffer)
+	}
 	return &FlattenCSVRecord{
 		comma:    fc.comma,
 		commaLen: fc.commaLen,
 		paths:    fc.paths,
+		buffers:  buffers,
 		fields:   make([]quamina.Field, len(fc.paths)),
 	}
 }
@@ -266,12 +279,12 @@ func isNumber(field []byte) bool {
 	return true
 }
 
-func quote(v []byte) []byte {
-	q := make([]byte, len(v)+2)
-	q[0] = '"'
-	copy(q[1:], v)
-	q[len(q)-1] = '"'
-	return q
+func (fc *FlattenCSVRecord) quote(v []byte) []byte {
+	buf := fc.buffers[fc.field]
+	buf.WriteByte('"')
+	buf.Write(v)
+	buf.WriteByte('"')
+	return buf.Bytes()
 }
 
 func unquote(v []byte) []byte {
@@ -281,6 +294,9 @@ func unquote(v []byte) []byte {
 func (fc *FlattenCSVRecord) reset() {
 	fc.field = 0
 	fc.fields = fc.fields[:0]
+	for i := range fc.buffers {
+		fc.buffers[i].Reset()
+	}
 }
 
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event
@@ -308,7 +324,7 @@ parseField:
 			if tracker.IsSegmentUsed(fc.paths[fc.field]) {
 				isNum := isNumber(val)
 				if !isNum {
-					val = quote(val)
+					val = fc.quote(val)
 				}
 				f := quamina.Field{
 					Path:       fc.paths[fc.field],
@@ -331,7 +347,7 @@ parseField:
 			// Quoted field.
 			skipFirstQuote := true
 
-			var fieldBuffer []byte
+			fieldBuffer := fc.buffers[fc.field]
 			for {
 				i := 0
 				if skipFirstQuote {
@@ -355,7 +371,7 @@ parseField:
 					// Avoid allocation for non-used paths.
 					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
 						// Append the text + one '"'.
-						fieldBuffer = append(fieldBuffer, event[:i+1]...)
+						fieldBuffer.Write(event[:i+1])
 					}
 					// skip text""
 					event = event[i+2:]
@@ -366,9 +382,9 @@ parseField:
 
 					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
 						val := event[:i+1] // i + len('"').
-						if len(fieldBuffer) != 0 {
-							fieldBuffer = append(fieldBuffer, event[:i+1]...)
-							val = fieldBuffer
+						if fieldBuffer.Len() != 0 {
+							fieldBuffer.Write(event[:i+1])
+							val = fieldBuffer.Bytes()
 						}
 						isNum := isNumber(unquote(val))
 						if isNum {
