@@ -499,7 +499,7 @@ func areEqualFields(a, b []quamina.Field) bool {
 }
 
 // FlattenSlowCSVRecord is used only to test against. It is a slower
-// implementation that uses the stdlib csv, it has a higher confiability
+// implementation that uses the stdlib csv, it has a higher reliability
 // and it's used to compare the results of the faster implementation against it.
 type FlattenSlowCSVRecord struct {
 	// Comma is the field delimiter.

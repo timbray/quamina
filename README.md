@@ -140,8 +140,24 @@ defines a `Flattener` interface type and has built-in
 `Flattener`s for JSON and [CSV](CSV.md).
 
 Note that should you wish to process Events
-in a format other than JSON, you can implement
+in a format other than JSON or CSV, you can implement
 the `Flattener` interface yourself.
+
+## CSV
+
+Quamina events may be encoded in CSV. The fields are positional
+and are referred to by names which one would normally expect to
+find in the “header” on the first line of the spreadsheet that
+sourced the CSV. Normally one would call `csv.NewFlattenCSVRecord`
+to specify the list of headers and column separator, yielding a
+CSV Flattener, then to get a Quamina instance which uses that
+flattener, one would call `quamina.New(quamina.WithFlattener(newFlattenCSVRecordOutput))`.
+
+Since CSV does not support nesting, all the patterns would be of the form:
+
+```json
+{"header-name":  [patterns-go-here]}
+```
 
 ## Data Errors
 **Note**: Both Patterns and Events are required to be
@@ -277,6 +293,20 @@ processing it caused a memory exception
 
 The `[]X` return slice may be empty if none of the Patterns
 match the provided Event.
+
+In the `quamina/csv` package:
+
+```go
+func NewFlattenCSVRecord(comma rune, header []byte) (*FlattenCSVRecord, error)
+```
+
+The comma is a field delimiter. It must be a valid rune and not be '\r',
+'\n' or the Unicode replacement character (0xFFFD).
+
+The header cannot contain repeated fields and cannot have 0 length fields.
+
+The Flatten function expect that the event (CSV record) passed does not have 
+the trailling '\n' and to have no '\r'.
 
 ### Concurrency
 
