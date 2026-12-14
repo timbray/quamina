@@ -287,10 +287,6 @@ func (fc *FlattenCSVRecord) quote(v []byte) []byte {
 	return buf.Bytes()
 }
 
-func unquote(v []byte) []byte {
-	return v[1 : len(v)-1]
-}
-
 func (fc *FlattenCSVRecord) reset() {
 	fc.field = 0
 	fc.fields = fc.fields[:0]
@@ -386,15 +382,11 @@ parseField:
 							fieldBuffer.Write(event[:i+1])
 							val = fieldBuffer.Bytes()
 						}
-						isNum := isNumber(unquote(val))
-						if isNum {
-							val = unquote(val)
-						}
 						f := quamina.Field{
 							Path:       fc.paths[fc.field],
 							Val:        val,
 							ArrayTrail: nil,
-							IsNumber:   isNum,
+							IsNumber:   false,
 						}
 						fc.fields = append(fc.fields, f)
 					}

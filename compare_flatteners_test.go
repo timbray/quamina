@@ -1,6 +1,7 @@
 package quamina_test
 
 import (
+	"bytes"
 	"cmp"
 	"reflect"
 	"slices"
@@ -42,5 +43,26 @@ func areEqualFields(a, b []quamina.Field) bool {
 	}
 	slices.SortFunc(a, sortFn)
 	slices.SortFunc(b, sortFn)
-	return reflect.DeepEqual(a, b)
+
+	for i := range a {
+		if !isEqualField(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func isEqualField(a, b quamina.Field) bool {
+	if !bytes.Equal(a.Path, b.Path) ||
+		!bytes.Equal(a.Val, b.Val) ||
+		a.IsNumber != b.IsNumber {
+		return false
+	}
+
+	// This is necessary because reflect.DeepEqual treats
+	// zero-length != nil slice.
+	if len(a.ArrayTrail) == 0 && len(b.ArrayTrail) == 0 {
+		return true
+	}
+	return reflect.DeepEqual(a.ArrayTrail, b.ArrayTrail)
 }
