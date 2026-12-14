@@ -137,7 +137,7 @@ The first step in finding matches for an Event is
 “flattening” it, which is to say turning it
 into a list of pathname/value pairs called Fields. Quamina
 defines a `Flattener` interface type and has built-in
-`Flattener`s for JSON and [CSV](CSV.md).
+Flatteners for JSON and CSV.
 
 Note that should you wish to process Events
 in a format other than JSON or CSV, you can implement
@@ -303,10 +303,10 @@ func NewFlattenCSVRecord(comma rune, header []byte) (*FlattenCSVRecord, error)
 The comma is a field delimiter. It must be a valid rune and not be '\r',
 '\n' or the Unicode replacement character (0xFFFD).
 
-The header cannot contain repeated fields and cannot have 0 length fields.
+The header cannot contain repeated fields and cannot have zero-length fields.
 
-The Flatten function expect that the event (CSV record) passed does not have 
-the trailling '\n' and to have no '\r'.
+The CSV Flattener expects that the event (CSV record) has no trailing newlines,
+i.e. does not end with any combination of `\n` and `\r`.
 
 ### Concurrency
 
