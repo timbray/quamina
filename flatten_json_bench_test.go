@@ -36,9 +36,9 @@ func RunBenchmarkWithJSONFlattener(b *testing.B, paths ...string) {
 		b.Fatal(err)
 	}
 
-	flattener := newJSONFlattener()
+	flattener := NewJSONFlattener()
 
-	t := newSegmentsIndex(paths...)
+	t := NewSegmentsIndex(paths...)
 	results, err := flattener.Flatten(event, t)
 	if err != nil {
 		b.Fatal(err)

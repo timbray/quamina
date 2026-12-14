@@ -35,7 +35,7 @@ func WithMediaType(mediaType string) Option {
 		}
 		switch mediaType {
 		case "application/json":
-			q.flattener = newJSONFlattener()
+			q.flattener = NewJSONFlattener()
 		default:
 			return fmt.Errorf(`media type "%s" is not supported by Quamina`, mediaType)
 		}
@@ -103,7 +103,7 @@ func New(opts ...Option) (*Quamina, error) {
 		}
 	}
 	if (!q.mediaTypeSpecified) && (q.flattener == nil) {
-		q.flattener = newJSONFlattener()
+		q.flattener = NewJSONFlattener()
 	}
 	if !q.deletionSpecified {
 		q.matcher = newCoreMatcher()

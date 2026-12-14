@@ -56,7 +56,7 @@ func TestNewQOptions(t *testing.T) {
 	if err == nil {
 		t.Error("accepted text/html")
 	}
-	q, err = New(WithFlattener(newJSONFlattener()))
+	q, err = New(WithFlattener(NewJSONFlattener()))
 	if err != nil {
 		t.Error(err.Error())
 	}
@@ -93,7 +93,7 @@ func TestNewQOptions(t *testing.T) {
 	if err == nil {
 		t.Error("allowed 2 patternDel" + err.Error())
 	}
-	_, err = New(WithFlattener(newJSONFlattener()), WithFlattener(newJSONFlattener()))
+	_, err = New(WithFlattener(NewJSONFlattener()), WithFlattener(NewJSONFlattener()))
 	if err == nil {
 		t.Error("allowed 2 flatteners" + err.Error())
 	}
@@ -101,7 +101,7 @@ func TestNewQOptions(t *testing.T) {
 	if err == nil {
 		t.Error("allowed 2 mediatypes" + err.Error())
 	}
-	_, err = New(WithMediaType("application/json"), WithFlattener(newJSONFlattener()))
+	_, err = New(WithMediaType("application/json"), WithFlattener(NewJSONFlattener()))
 	if err == nil {
 		t.Error("allowed flattener and media type" + err.Error())
 	}

@@ -34,7 +34,7 @@ func testConcurrency(t *testing.T, m matcher) {
 	}
 
 	query := func(verify bool) {
-		f := newJSONFlattener()
+		f := NewJSONFlattener()
 
 		bufs := newNfaBuffers()
 		for i := 0; i < n; i++ {
