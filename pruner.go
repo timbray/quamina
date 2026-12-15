@@ -202,7 +202,7 @@ func (pm *prunerMatcher) addPattern(x X, pat string, buildMode MatcherBuildMode)
 // MatchesForJSONEvent calls MatchesForFields with a new Flattener.
 func (pm *prunerMatcher) MatchesForJSONEvent(event []byte) ([]X, error) {
 	pmFields := pm.loadFields()
-	fs, err := newJSONFlattener().Flatten(event, pmFields.Matcher.fields().segmentsTree)
+	fs, err := NewJSONFlattener().Flatten(event, pmFields.Matcher.fields().segmentsTree)
 	if err != nil {
 		return nil, err
 	}

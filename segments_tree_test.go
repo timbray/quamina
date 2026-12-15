@@ -5,7 +5,7 @@ import (
 )
 
 func TestSegmentsTreeSanity(t *testing.T) {
-	tree := newSegmentsIndex("field1")
+	tree := NewSegmentsIndex("field1")
 
 	if !tree.IsRoot() {
 		t.Errorf(`Expected "newSegmentsIndex" to return a root node: %s`, tree.String())
@@ -51,7 +51,7 @@ func TestSegmentsTreeSanity(t *testing.T) {
 }
 
 func TestSegmentsTreeString(t *testing.T) {
-	tree := newSegmentsIndex("node\nsub_node\nfield", "root_field")
+	tree := NewSegmentsIndex("node\nsub_node\nfield", "root_field")
 
 	expectedString := "root: true, nodes [node], fields: [root_field]"
 

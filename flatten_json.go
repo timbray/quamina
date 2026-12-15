@@ -73,7 +73,10 @@ const (
 	fjReadHexDigitState
 )
 
-func newJSONFlattener() Flattener {
+// NewJSONFlattener creates a new JSON flattener.
+//
+// It's exported to facilitate testing.
+func NewJSONFlattener() Flattener {
 	f := &flattenJSON{fields: make([]Field, 0, 32), cleanSheet: true}
 	for _, space := range []byte{' ', '\r', '\n', '\t'} {
 		f.isSpace[space] = true
@@ -82,7 +85,7 @@ func newJSONFlattener() Flattener {
 }
 
 func (fj *flattenJSON) Copy() Flattener {
-	return newJSONFlattener()
+	return NewJSONFlattener()
 }
 
 // Flatten implements the Flattener interface. It assumes that the event is immutable - if you modify the event

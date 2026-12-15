@@ -149,7 +149,7 @@ func TestBigShellStyle(t *testing.T) {
 
 	lCounts := make(map[X]int)
 	before := time.Now()
-	fj := newJSONFlattener()
+	fj := NewJSONFlattener()
 	for _, line := range lines {
 		fields, err := fj.Flatten(line, m.getSegmentsTreeTracker())
 		if err != nil {

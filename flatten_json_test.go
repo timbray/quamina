@@ -22,7 +22,7 @@ func TestFJObjects(t *testing.T) {
           }
       }`
 
-	flattener := newJSONFlattener()
+	flattener := NewJSONFlattener()
 
 	// Verify the case on object pointers, this can happen if we get a pattern of "exists" on object
 	// currently we don't support this case, and we don't pluck it.
@@ -58,7 +58,7 @@ func TestFJBasic(t *testing.T) {
 	j := `{ "a": 1, "b": "two", "c": true, "d": null, "e": { "e1": 2, "e2": 3.02e-5}, "f": [33e2, "x", true, false, null], "g": false, "h": [], "i": {}}`
 	allYes := fakeMatcher("a", "b", "c", "d", "e\ne1", "e\ne2", "f", "g", "h")
 
-	f := newJSONFlattener()
+	f := NewJSONFlattener()
 	list, err := f.Flatten([]byte(j), allYes.getSegmentsTreeTracker())
 	if err != nil {
 		t.Error("E: " + err.Error())
@@ -70,7 +70,7 @@ func TestFJBasic(t *testing.T) {
 	)
 
 	justAF := fakeMatcher("a", "f")
-	f = newJSONFlattener()
+	f = NewJSONFlattener()
 	list, _ = f.Flatten([]byte(j), justAF.getSegmentsTreeTracker())
 
 	expectToHavePaths(t,
@@ -92,7 +92,7 @@ func TestFJStrings(t *testing.T) {
 	}`
 	matcher := fakeMatcher("normal_string", "escaped_string", "unicode_string")
 
-	f := newJSONFlattener()
+	f := NewJSONFlattener()
 	list, err := f.Flatten([]byte(j), matcher.getSegmentsTreeTracker())
 	if err != nil {
 		t.Error("E: " + err.Error())
@@ -120,7 +120,7 @@ func TestFJSkippingErrors(t *testing.T) {
 	}
 
 	matcher := fakeMatcher("non_existing_value")
-	f := newJSONFlattener()
+	f := NewJSONFlattener()
 
 	for _, event := range events {
 		fields, err := f.Flatten([]byte(event), matcher.getSegmentsTreeTracker())
@@ -156,7 +156,7 @@ func TestFJSkippingBlocks(t *testing.T) {
 	}`
 	matcher := fakeMatcher("requested_object\nanother_obj\nkey")
 
-	f := newJSONFlattener()
+	f := NewJSONFlattener()
 	list, err := f.Flatten([]byte(j), matcher.getSegmentsTreeTracker())
 	if err != nil {
 		t.Error("E: " + err.Error())
@@ -171,7 +171,7 @@ func TestFJSkippingBlocks(t *testing.T) {
 
 func TestFJ10Lines(t *testing.T) {
 	geo := fakeMatcher("type", "geometry\ntype")
-	testTrackerSelection(t, newJSONFlattener(), geo.getSegmentsTreeTracker(), "L0", "testdata/cl-sample-0", []string{"type", "geometry\ntype"}, []string{`"Feature"`, `"Polygon"`})
+	testTrackerSelection(t, NewJSONFlattener(), geo.getSegmentsTreeTracker(), "L0", "testdata/cl-sample-0", []string{"type", "geometry\ntype"}, []string{`"Feature"`, `"Polygon"`})
 
 	coordVals := []string{
 		"-122.45409388918634",
@@ -209,19 +209,19 @@ func TestFJ10Lines(t *testing.T) {
 	}
 
 	coords := fakeMatcher("geometry\ncoordinates")
-	testTrackerSelection(t, newJSONFlattener(), coords.getSegmentsTreeTracker(), "L1", "testdata/cl-sample-1", coordNames, coordVals)
+	testTrackerSelection(t, NewJSONFlattener(), coords.getSegmentsTreeTracker(), "L1", "testdata/cl-sample-1", coordNames, coordVals)
 
 	l2names := []string{"properties\nFROM_ST", "properties\nODD_EVEN"}
 	l2vals := []string{`"1917"`, `"O"`}
 	proFoOd := fakeMatcher("properties\nFROM_ST", "properties\nODD_EVEN")
-	testTrackerSelection(t, newJSONFlattener(), proFoOd.getSegmentsTreeTracker(), "L2", "testdata/cl-sample-2", l2names, l2vals)
+	testTrackerSelection(t, NewJSONFlattener(), proFoOd.getSegmentsTreeTracker(), "L2", "testdata/cl-sample-2", l2names, l2vals)
 }
 
 // left here as a memorial
 func TestFJMinimal(t *testing.T) {
 	a := `{"a": 1}`
 	nt := fakeMatcher("a")
-	f := newJSONFlattener()
+	f := NewJSONFlattener()
 	fields, err := f.Flatten([]byte(a), nt.getSegmentsTreeTracker())
 	if err != nil {
 		t.Error("Huh? " + err.Error())
@@ -249,7 +249,7 @@ func testTrackerSelection(t *testing.T, fj Flattener, tracker SegmentsTreeTracke
 func TestFJErrorCases(t *testing.T) {
 	// adding "a\nx" so we will go into "a" object, otherwise we will skip it
 	matcher := fakeMatcher("a", "b", "c", "d", "e", "f", "a\nx")
-	fj := newJSONFlattener().(*flattenJSON)
+	fj := NewJSONFlattener().(*flattenJSON)
 
 	e := ` { "a" : [1]}`
 	fields, err := fj.Flatten([]byte(e), matcher.getSegmentsTreeTracker())

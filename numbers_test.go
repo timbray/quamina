@@ -27,7 +27,7 @@ func BenchmarkNumberMatching(b *testing.B) {
 	}
 	pattern += `]}`
 	cm := newCoreMatcher()
-	flattener := newJSONFlattener()
+	flattener := NewJSONFlattener()
 	err := cm.addPattern("P", pattern, BuiltForComfort)
 	if err != nil {
 		b.Error("addP")

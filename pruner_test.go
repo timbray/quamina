@@ -159,7 +159,7 @@ func TestRebuildSome(t *testing.T) {
 	}
 
 	queryFast := func(verify bool) {
-		f := newJSONFlattener()
+		f := NewJSONFlattener()
 		bufs := newNfaBuffers()
 		for i := 0; i < n; i++ {
 			e := fmt.Sprintf(`{"like":"tacos","want":%d}`, i)
@@ -391,7 +391,7 @@ func TestUnsetRebuildTrigger(t *testing.T) {
 func TestFlattener(t *testing.T) {
 	var (
 		m = newPrunerMatcher(nil)
-		f = newJSONFlattener() // Variation for test coverage.
+		f = NewJSONFlattener() // Variation for test coverage.
 	)
 
 	if err := m.addPattern(1, `{"wants":["queso"]}`, BuiltForComfort); err != nil {

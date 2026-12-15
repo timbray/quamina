@@ -25,9 +25,11 @@ type segmentsTree struct {
 	fields map[string][]byte
 }
 
-// newSegmentsIndex creates a segmentsTree node which is the root.
+// NewSegmentsIndex creates a segmentsTree node which is the root.
 // The paths argument is used for testing; it auto-adds those to the tree.
-func newSegmentsIndex(paths ...string) *segmentsTree {
+//
+// This function is exported to facilitate testing.
+func NewSegmentsIndex(paths ...string) *segmentsTree {
 	st := newSegmentsIndexNode(true)
 	for _, path := range paths {
 		st.add(path)

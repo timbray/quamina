@@ -46,7 +46,7 @@ func newCoreMatcher() *coreMatcher {
 	m := coreMatcher{closureBufs: newClosureBuffers()}
 	m.updateable.Store(&coreFields{
 		state:        newFieldMatcher(),
-		segmentsTree: newSegmentsIndex(),
+		segmentsTree: NewSegmentsIndex(),
 	})
 	return &m
 }
@@ -168,7 +168,7 @@ func (m *coreMatcher) matchesForJSONWithFlattener(event []byte, f Flattener) ([]
 
 var (
 	nfaBuffersPool = sync.Pool{New: func() any { return newNfaBuffers() }}
-	flattenerPool  = sync.Pool{New: func() any { return newJSONFlattener().(*flattenJSON) }}
+	flattenerPool  = sync.Pool{New: func() any { return NewJSONFlattener().(*flattenJSON) }}
 )
 
 // emptyFields returns a fake []Field list containing a single field whose name is lexically greater than any that
