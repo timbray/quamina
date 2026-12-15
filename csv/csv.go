@@ -344,42 +344,58 @@ parseField:
 			skipFirstQuote := true
 
 			fieldBuffer := fc.buffers[fc.field]
+			// Walk the event searching for double quotes ('"').
+			// In the first iteration we skip the first quote that is the one that
+			// defines this is a quoted field.
+			// We search for the '"' because every valid rune can be accept by a quoted
+			// field except a single '"'.
+			// The valid options after we found a '"' are:
+			// 1. The next rune is another '"' - this is a escaped quote.
+			// 2. The next rune is a ',' - this is the end of the field and the field is
+			//    not the record's last field.
+			// 3. The size of the next rune == 0 - this means end of the slice and then
+			// 	  end of the last field.
 			for {
-				i := 0
+				quotePos := 0
 				if skipFirstQuote {
-					i = bytes.IndexByte(event[1:], '"')
+					quotePos = bytes.IndexByte(event[1:], '"')
 					// If the next quote is found sum the offset of the starting quote,
 					// else keep it as -1 to return the correct error.
-					if i >= 0 {
-						i++
+					if quotePos >= 0 {
+						quotePos++
 					}
 					skipFirstQuote = false
 				} else {
-					i = bytes.IndexByte(event, '"')
+					quotePos = bytes.IndexByte(event, '"')
 				}
-				if i < 0 {
+				if quotePos < 0 {
 					return nil, errors.New("FlattenRecord: record missing end-quote")
 				}
-				switch r, size := utf8.DecodeRune(event[i+1:]); {
+				switch r, size := utf8.DecodeRune(event[quotePos+1:]); {
 				case r == '"':
 					// "" sequence (escape quote).
 
 					// Avoid allocation for non-used paths.
 					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
 						// Append the text + one '"'.
-						fieldBuffer.Write(event[:i+1])
+						fieldBuffer.Write(event[:quotePos+1])
 					}
 					// skip text""
-					event = event[i+2:]
+					event = event[quotePos+2:]
 
 				case r == fc.comma || size == 0:
 					// `",` sequence (end of field).
 					// end of sequence (end of last field).
 
 					if tracker.IsSegmentUsed(fc.paths[fc.field]) {
-						val := event[:i+1] // i + len('"').
+						val := event[:quotePos+1] // i + len('"').
+						// We check the fieldBuffer length to see if it was used, if the
+						// length != 0 means we escaped some '"' and now need to copy
+						// everything after the escape until the end. Notice that when we escaped
+						// the event was re-sliced.
+						// If length == zero use the val as is above, we didn't escaped anything.
 						if fieldBuffer.Len() != 0 {
-							fieldBuffer.Write(event[:i+1])
+							fieldBuffer.Write(event[:quotePos+1])
 							val = fieldBuffer.Bytes()
 						}
 						f := quamina.Field{
@@ -400,7 +416,7 @@ parseField:
 						// This is not the last field, consume the event
 						// and keep processing.
 						// skip text",
-						event = event[i+1+fc.commaLen:]
+						event = event[quotePos+1+fc.commaLen:]
 					} else if fc.field < len(fc.paths) {
 						// We found no comma, so this should be the last field.
 						return nil, errors.New("FlattenRecord: record with less fields than expected")
